@@ -14,4 +14,6 @@ public class PostQueryParameters
     public bool Saved { get; set; } = false;
     public string? Query { get; set; }
 
+    public DateTime? BeforeCreatedAt { get; set; }
+    public Guid? BeforeId { get; set; }
 }

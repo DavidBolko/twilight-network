@@ -1,22 +1,24 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-
 import { api } from "../api";
+import { useToast } from "../hooks";
 import { getFromCdn } from "../utils";
 import { DeleteButton } from "./DeleteButton";
-import { createCommentSchema, type CommentType, type User } from "../types";
+import { createCommentSchema, getDisplayName, type CommentType, type CurrentUser } from "../types";
 
 type Props = {
   c: CommentType;
   postId: string;
-  me: User | null;
+  me: CurrentUser | null;
   refetch: () => Promise<unknown>;
 };
 
 export default function Comment({ c, postId, me, refetch }: Props) {
-  const canEdit = !!me && (me.id === c.author.id || me.isElderOwl);
+  const toast = useToast();
+  const canEdit = !!me && (me.id === c.author.id || !!me.isElderOwl);
   const canDelete = canEdit;
+  const authorName = getDisplayName(c.author);
 
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState(c.content);
@@ -45,11 +47,13 @@ export default function Comment({ c, postId, me, refetch }: Props) {
     setSaving(true);
     setErr(null);
     try {
-      await api.put(`comments/${c.id}`, { content: content.trim(), postId });
+      await api.put(`comments/${c.id}`, { content: validation.data.content });
       setEditing(false);
+      toast.success("Comment updated");
       await refetch();
     } catch {
       setErr("Failed to edit comment.");
+      toast.error("Failed to edit comment");
     } finally {
       setSaving(false);
     }
@@ -62,52 +66,73 @@ export default function Comment({ c, postId, me, refetch }: Props) {
     try {
       await api.delete(`comments/${c.id}`);
       if (editing) setEditing(false);
+      toast.success("Comment deleted");
       await refetch();
     } catch {
       setErr("Failed to delete comment.");
+      toast.error("Failed to delete comment");
+      throw new Error("Failed to delete comment.");
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <div className="p-4">
-      <div className="flex items-center gap-2">
-        <img src={c.author.avatar ? getFromCdn(c.author.avatar) : "/anonymous.png"} className="rounded-full w-8 h-8 object-cover" alt="user avatar" />
-        <Link to={"/user/" + c.author.id} className="font-medium hover:text-tw-primary transition-colors text-sm">
-          {c.author.username}
-        </Link>
-        {canEdit && !editing && (
-          <button type="button" className="ml-auto text-xs opacity-70 hover:opacity-100 transition-opacity text-tw-primary" onClick={start} disabled={saving || deleting}>
-            Edit
-          </button>
-        )}
-        <div className={!canEdit || editing ? "ml-auto" : ""} onClick={(e) => e.stopPropagation()}>
+    <div className="comment">
+      <div className="split">
+        <div className="cluster">
+          <img
+            src={getFromCdn(c.author.avatar)}
+            className="avatar avatar--sm"
+            alt={authorName}
+            loading="lazy"
+            width={32}
+            height={32}
+          />
+          <Link to="/user/$id" params={{ id: c.author.id }} search={{ tab: "Posts" }} className="post__author text-sm">
+            {authorName}
+          </Link>
+        </div>
+
+        <div className="cluster cluster--xs" onClick={(e) => e.stopPropagation()}>
+          {canEdit && !editing && (
+            <button type="button" className="link-inline text-xs" onClick={start} disabled={saving || deleting}>
+              Edit
+            </button>
+          )}
           <DeleteButton isAuthor={canDelete} onConfirm={del} />
         </div>
       </div>
 
       {!editing ? (
-        <p className="text-sm text-tw-light-muted dark:text-tw-muted mt-2 ml-10 break-words">{c.content}</p>
+        <>
+          <p className="comment__body">{c.content}</p>
+          {err && <p className="form-error comment__body">{err}</p>}
+        </>
       ) : (
-        <div className="ml-10 mt-2 flex flex-col gap-2">
+        <div className="comment__editor">
           <textarea
             value={content}
             onChange={(e) => {
               setContent(e.target.value);
               if (err) setErr(null);
             }}
-            className={`input-base min-h-[160px] max-h-[400px] overflow-y-auto ${err ? "form-input-error" : ""}`}
+            className={err ? "input-error" : ""}
             disabled={saving || deleting}
             placeholder="Edit your comment..."
           />
           {err && <p className="form-error">{err}</p>}
-          <div className="flex gap-2 justify-end">
+          <div className="cluster cluster--end">
             <button type="button" className="btn" onClick={cancel} disabled={saving || deleting}>
               Cancel
             </button>
-            <button type="button" className="btn btn-primary flex items-center gap-1" onClick={save} disabled={saving || deleting || !content.trim()}>
-              {saving ? <Loader2 size={14} className="animate-spin" /> : "Save"}
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={save}
+              disabled={saving || deleting || !content.trim()}
+            >
+              {saving ? <Loader2 size={14} className="spin" /> : "Save"}
             </button>
           </div>
         </div>

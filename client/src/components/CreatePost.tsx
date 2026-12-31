@@ -1,30 +1,43 @@
 import React, { useEffect, useMemo, useRef } from "react";
-import { ImageIcon, Loader2, SendIcon, XIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ImageIcon, Loader2, LogIn, SendIcon, XIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-
 import { api, ApiError } from "../api";
-import { createPostSchema, type CreatePostInput } from "../types";
+import { useToast, useUser } from "../hooks";
+import { getFromCdn } from "../utils";
+import {
+  ALLOWED_IMAGE_TYPES,
+  createPostSchema,
+  getDisplayName,
+  MAX_IMAGE_SIZE_BYTES,
+  type CreatePostInput,
+} from "../types";
 
 const IMAGES_MAX = 10;
+const EMPTY_FILES: File[] = [];
 
 type Props = {
   communityId?: string | number;
   onPosted?: () => void;
 };
 
-function useImagePreviews(files: File[] = []) {
+function useImagePreviews(files: File[]) {
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
 
   useEffect(() => {
-    return () => previews.forEach((u) => URL.revokeObjectURL(u));
+    return () => {
+      previews.forEach((u) => URL.revokeObjectURL(u));
+    };
   }, [previews]);
 
   return previews;
 }
 
 export default function CreatePost({ communityId, onPosted }: Props) {
+  const user = useUser();
+  const toast = useToast();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -42,66 +55,55 @@ export default function CreatePost({ communityId, onPosted }: Props) {
     mode: "onChange",
   });
 
-  const files = watch("images") ?? [];
+  const files = watch("images") ?? EMPTY_FILES;
   const previews = useImagePreviews(files);
 
   const createPostMutation = useMutation({
     mutationFn: async (data: CreatePostInput) => {
       const selectedFiles = data.images ?? [];
-
       const fd = new FormData();
 
-      if (data.title?.trim()) {
-        fd.append("title", data.title.trim());
-      }
-
-      if (data.text?.trim()) {
-        fd.append("text", data.text.trim());
-      }
-
+      if (data.title?.trim()) fd.append("title", data.title.trim());
+      if (data.text?.trim()) fd.append("text", data.text.trim());
       fd.append("type", selectedFiles.length > 0 ? "Image" : "Text");
-
-      if (communityId) {
-        fd.append("communityId", String(communityId));
-      }
-
-      selectedFiles.forEach((file) => {
-        fd.append("images", file);
-      });
+      if (communityId) fd.append("communityId", String(communityId));
+      selectedFiles.forEach((file) => fd.append("images", file));
 
       return api.post("posts", fd);
     },
-
     onSuccess: async () => {
       reset();
-      await Promise.all([queryClient.invalidateQueries({ queryKey: ["posts"] }), queryClient.invalidateQueries({ queryKey: ["community-posts"] })]);
+      toast.success("Post published");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["posts"] }),
+        queryClient.invalidateQueries({ queryKey: ["community-posts"] }),
+      ]);
       onPosted?.();
     },
-
     onError: (err) => {
-      if (err instanceof ApiError) {
-        setError("root", {
-          message: err.message || "Failed to create post.",
-        });
-
-        return;
-      }
-
-      setError("root", {
-        message: "Failed to create post.",
-      });
+      const msg =
+        err instanceof ApiError ? err.message || "Failed to create post." : "Failed to create post.";
+      setError("root", { message: msg });
+      toast.error(msg);
     },
   });
 
   const isPosting = isSubmitting || createPostMutation.isPending;
 
   const pickFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
+    const picked = Array.from(e.target.files ?? []).filter(
+      (f) =>
+        (ALLOWED_IMAGE_TYPES as readonly string[]).includes(f.type) &&
+        f.size <= MAX_IMAGE_SIZE_BYTES,
+    );
 
-    setValue("images", [...files, ...picked].slice(0, IMAGES_MAX), {
-      shouldValidate: true,
-    });
+    if ((e.target.files?.length ?? 0) !== picked.length) {
+      setError("images", {
+        message: "Only JPEG, PNG, WebP, and GIF images up to 8 MB are allowed.",
+      });
+    }
 
+    setValue("images", [...files, ...picked].slice(0, IMAGES_MAX), { shouldValidate: true });
     e.target.value = "";
   };
 
@@ -114,44 +116,94 @@ export default function CreatePost({ communityId, onPosted }: Props) {
   };
 
   const submit = handleSubmit(async (data) => {
-    await createPostMutation.mutateAsync(data);
+    try {
+      await createPostMutation.mutateAsync(data);
+    } catch {
+      // Error surfaced via mutation onError
+    }
   });
 
-  return (
-    <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
-      <div className="flex flex-col gap-2">
-        <input {...register("title")} type="text" placeholder="Title (optional)" className="bg-transparent border-none outline-none text-xl font-bold placeholder:opacity-30 p-0 focus:ring-0" />
-        <textarea {...register("text")} placeholder="What's happening?" className="bg-transparent border-none outline-none text-lg resize-none placeholder:opacity-30 p-0 focus:ring-0 min-h-[80px]" />
-        {previews.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-            {previews.map((url, idx) => (
-              <div key={url} className="relative group aspect-video border border-tw-light-border dark:border-tw-border rounded-lg overflow-hidden">
-                <img src={url} className="w-full h-full object-cover transition-transform group-hover:scale-105" alt="" />
-                <button type="button" className="btn btn-danger absolute top-2 right-2 p-1.5 rounded-full bg-black/50 backdrop-blur-sm" onClick={() => removeFile(idx)} disabled={isPosting}>
-                  <XIcon className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+  if (!user) {
+    return (
+      <div className="composer-guest">
+        <span className="text-sm muted">Sign in to share a thought or image.</span>
+        <Link to="/auth/login" search={{ redirect: window.location.pathname }} className="btn btn--primary">
+          <LogIn size={15} /> Sign In
+        </Link>
       </div>
+    );
+  }
 
-      {(errors.title || errors.text || errors.root) && <div className="form-error text-center bg-red-500/10 py-2 rounded-md">{errors.title?.message || errors.text?.message || errors.root?.message}</div>}
+  return (
+    <form className="composer-shell" onSubmit={submit} noValidate>
+      <img
+        src={getFromCdn(user.avatar)}
+        alt={getDisplayName(user)}
+        className="avatar avatar--md"
+        width={40}
+        height={40}
+      />
 
-      <div className="flex items-center justify-between pt-2 divider-top">
-        <div className="flex items-center gap-2">
-          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={pickFiles} />
-          <button type="button" className="btn btn-muted p-2" onClick={() => fileRef.current?.click()} disabled={isPosting} title="Add images">
-            <ImageIcon size={20} className="group-hover:drop-shadow-[0_0_8px_rgba(var(--primary-rgb),0.8)]" />
-          </button>
-          <span className="text-[10px] font-bold uppercase tracking-widest opacity-60">
-            {files.length}/{IMAGES_MAX}
-          </span>
+      <div className="stack stack--md flex-1">
+        <div className="stack stack--xs">
+          <input {...register("title")} type="text" placeholder="Title (optional)" className="composer__title" />
+          <textarea {...register("text")} placeholder="What's on your mind tonight?" className="composer__text" />
+          {previews.length > 0 && (
+            <div className="composer__previews">
+              {previews.map((url, idx) => (
+                <div key={url} className="composer__preview">
+                  <img src={url} alt={`Preview ${idx + 1}`} />
+                  <button
+                    type="button"
+                    aria-label="Remove image"
+                    className="composer__remove"
+                    onClick={() => removeFile(idx)}
+                    disabled={isPosting}
+                  >
+                    <XIcon size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        <button type="submit" disabled={!isValid || isPosting} className="btn btn-primary px-4">
-          {isPosting ? <Loader2 size={18} className="animate-spin" /> : <SendIcon size={18} />}
-        </button>
+        {(errors.title || errors.text || errors.images || errors.root) && (
+          <div className="form-alert">
+            {errors.title?.message || errors.text?.message || errors.images?.message || errors.root?.message}
+          </div>
+        )}
+
+        <div className="split divider-t composer__footer">
+          <div className="cluster">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              className="hidden"
+              onChange={pickFiles}
+            />
+            <button
+              type="button"
+              aria-label="Add images"
+              className="btn--icon btn--icon-primary"
+              onClick={() => fileRef.current?.click()}
+              disabled={isPosting}
+              title="Add images"
+            >
+              <ImageIcon size={18} />
+            </button>
+            <span className="micro-label">
+              {files.length}/{IMAGES_MAX}
+            </span>
+          </div>
+
+          <button type="submit" aria-label="Publish post" disabled={!isValid || isPosting} className="btn btn--primary">
+            {isPosting ? <Loader2 size={16} className="spin" /> : <SendIcon size={16} />}
+            <span>Post</span>
+          </button>
+        </div>
       </div>
     </form>
   );

@@ -9,28 +9,29 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as ErrorRouteImport } from './routes/error'
 import { Route as MainRouteRouteImport } from './routes/_main/route'
+import { Route as ErrorRouteImport } from './routes/error'
 import { Route as MainIndexRouteImport } from './routes/_main/index'
-import { Route as PostIdRouteImport } from './routes/post/$id'
-import { Route as AuthRegisterRouteImport } from './routes/auth/register'
-import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
-import { Route as AuthLoginRouteImport } from './routes/auth/login'
-import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
-import { Route as MainNotificationsRouteImport } from './routes/_main/notifications'
+import { Route as MainAdminRouteImport } from './routes/_main/admin'
 import { Route as MainExploreRouteImport } from './routes/_main/explore'
-import { Route as MainUserIdRouteImport } from './routes/_main/user/$id'
+import { Route as MainNotificationsRouteImport } from './routes/_main/notifications'
+import { Route as MainSettingsRouteImport } from './routes/_main/settings'
+import { Route as AuthLoginRouteImport } from './routes/auth/login'
+import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
+import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as MainCommunitiesIdRouteImport } from './routes/_main/communities/$id'
+import { Route as MainPostIdRouteImport } from './routes/_main/post/$id'
+import { Route as MainUserIdRouteImport } from './routes/_main/user/$id'
 import { Route as CommunitiesIdSettingsRouteRouteImport } from './routes/communities/$id/settings/route'
 import { Route as CommunitiesIdSettingsIndexRouteImport } from './routes/communities/$id/settings/index'
 
+const MainRouteRoute = MainRouteRouteImport.update({
+  id: '/_main',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ErrorRoute = ErrorRouteImport.update({
   id: '/error',
   path: '/error',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MainRouteRoute = MainRouteRouteImport.update({
-  id: '/_main',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MainIndexRoute = MainIndexRouteImport.update({
@@ -38,34 +39,9 @@ const MainIndexRoute = MainIndexRouteImport.update({
   path: '/',
   getParentRoute: () => MainRouteRoute,
 } as any)
-const PostIdRoute = PostIdRouteImport.update({
-  id: '/post/$id',
-  path: '/post/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRegisterRoute = AuthRegisterRouteImport.update({
-  id: '/auth/register',
-  path: '/auth/register',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthLogoutRoute = AuthLogoutRouteImport.update({
-  id: '/auth/logout',
-  path: '/auth/logout',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthLoginRoute = AuthLoginRouteImport.update({
-  id: '/auth/login',
-  path: '/auth/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthCallbackRoute = AuthCallbackRouteImport.update({
-  id: '/auth/callback',
-  path: '/auth/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MainNotificationsRoute = MainNotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
+const MainAdminRoute = MainAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => MainRouteRoute,
 } as any)
 const MainExploreRoute = MainExploreRouteImport.update({
@@ -73,14 +49,44 @@ const MainExploreRoute = MainExploreRouteImport.update({
   path: '/explore',
   getParentRoute: () => MainRouteRoute,
 } as any)
-const MainUserIdRoute = MainUserIdRouteImport.update({
-  id: '/user/$id',
-  path: '/user/$id',
+const MainNotificationsRoute = MainNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => MainRouteRoute,
+} as any)
+const MainSettingsRoute = MainSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => MainRouteRoute,
+} as any)
+const AuthLoginRoute = AuthLoginRouteImport.update({
+  id: '/auth/login',
+  path: '/auth/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthLogoutRoute = AuthLogoutRouteImport.update({
+  id: '/auth/logout',
+  path: '/auth/logout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRegisterRoute = AuthRegisterRouteImport.update({
+  id: '/auth/register',
+  path: '/auth/register',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const MainCommunitiesIdRoute = MainCommunitiesIdRouteImport.update({
   id: '/communities/$id',
   path: '/communities/$id',
+  getParentRoute: () => MainRouteRoute,
+} as any)
+const MainPostIdRoute = MainPostIdRouteImport.update({
+  id: '/post/$id',
+  path: '/post/$id',
+  getParentRoute: () => MainRouteRoute,
+} as any)
+const MainUserIdRoute = MainUserIdRouteImport.update({
+  id: '/user/$id',
+  path: '/user/$id',
   getParentRoute: () => MainRouteRoute,
 } as any)
 const CommunitiesIdSettingsRouteRoute =
@@ -97,31 +103,33 @@ const CommunitiesIdSettingsIndexRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/': typeof MainIndexRoute
   '/error': typeof ErrorRoute
+  '/admin': typeof MainAdminRoute
   '/explore': typeof MainExploreRoute
   '/notifications': typeof MainNotificationsRoute
-  '/auth/callback': typeof AuthCallbackRoute
+  '/settings': typeof MainSettingsRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/register': typeof AuthRegisterRoute
-  '/post/$id': typeof PostIdRoute
-  '/': typeof MainIndexRoute
   '/communities/$id/settings': typeof CommunitiesIdSettingsRouteRouteWithChildren
   '/communities/$id': typeof MainCommunitiesIdRoute
+  '/post/$id': typeof MainPostIdRoute
   '/user/$id': typeof MainUserIdRoute
   '/communities/$id/settings/': typeof CommunitiesIdSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/error': typeof ErrorRoute
+  '/admin': typeof MainAdminRoute
   '/explore': typeof MainExploreRoute
   '/notifications': typeof MainNotificationsRoute
-  '/auth/callback': typeof AuthCallbackRoute
+  '/settings': typeof MainSettingsRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/register': typeof AuthRegisterRoute
-  '/post/$id': typeof PostIdRoute
   '/': typeof MainIndexRoute
   '/communities/$id': typeof MainCommunitiesIdRoute
+  '/post/$id': typeof MainPostIdRoute
   '/user/$id': typeof MainUserIdRoute
   '/communities/$id/settings': typeof CommunitiesIdSettingsIndexRoute
 }
@@ -129,63 +137,67 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_main': typeof MainRouteRouteWithChildren
   '/error': typeof ErrorRoute
+  '/_main/admin': typeof MainAdminRoute
   '/_main/explore': typeof MainExploreRoute
   '/_main/notifications': typeof MainNotificationsRoute
-  '/auth/callback': typeof AuthCallbackRoute
+  '/_main/settings': typeof MainSettingsRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/register': typeof AuthRegisterRoute
-  '/post/$id': typeof PostIdRoute
   '/_main/': typeof MainIndexRoute
   '/communities/$id/settings': typeof CommunitiesIdSettingsRouteRouteWithChildren
   '/_main/communities/$id': typeof MainCommunitiesIdRoute
+  '/_main/post/$id': typeof MainPostIdRoute
   '/_main/user/$id': typeof MainUserIdRoute
   '/communities/$id/settings/': typeof CommunitiesIdSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/'
     | '/error'
+    | '/admin'
     | '/explore'
     | '/notifications'
-    | '/auth/callback'
+    | '/settings'
     | '/auth/login'
     | '/auth/logout'
     | '/auth/register'
-    | '/post/$id'
-    | '/'
     | '/communities/$id/settings'
     | '/communities/$id'
+    | '/post/$id'
     | '/user/$id'
     | '/communities/$id/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/error'
+    | '/admin'
     | '/explore'
     | '/notifications'
-    | '/auth/callback'
+    | '/settings'
     | '/auth/login'
     | '/auth/logout'
     | '/auth/register'
-    | '/post/$id'
     | '/'
     | '/communities/$id'
+    | '/post/$id'
     | '/user/$id'
     | '/communities/$id/settings'
   id:
     | '__root__'
     | '/_main'
     | '/error'
+    | '/_main/admin'
     | '/_main/explore'
     | '/_main/notifications'
-    | '/auth/callback'
+    | '/_main/settings'
     | '/auth/login'
     | '/auth/logout'
     | '/auth/register'
-    | '/post/$id'
     | '/_main/'
     | '/communities/$id/settings'
     | '/_main/communities/$id'
+    | '/_main/post/$id'
     | '/_main/user/$id'
     | '/communities/$id/settings/'
   fileRoutesById: FileRoutesById
@@ -193,28 +205,26 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   MainRouteRoute: typeof MainRouteRouteWithChildren
   ErrorRoute: typeof ErrorRoute
-  AuthCallbackRoute: typeof AuthCallbackRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthLogoutRoute: typeof AuthLogoutRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
-  PostIdRoute: typeof PostIdRoute
   CommunitiesIdSettingsRouteRoute: typeof CommunitiesIdSettingsRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/_main': {
+      id: '/_main'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof MainRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/error': {
       id: '/error'
       path: '/error'
       fullPath: '/error'
       preLoaderRoute: typeof ErrorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_main': {
-      id: '/_main'
-      path: ''
-      fullPath: ''
-      preLoaderRoute: typeof MainRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_main/': {
@@ -224,46 +234,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainIndexRouteImport
       parentRoute: typeof MainRouteRoute
     }
-    '/post/$id': {
-      id: '/post/$id'
-      path: '/post/$id'
-      fullPath: '/post/$id'
-      preLoaderRoute: typeof PostIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/register': {
-      id: '/auth/register'
-      path: '/auth/register'
-      fullPath: '/auth/register'
-      preLoaderRoute: typeof AuthRegisterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/logout': {
-      id: '/auth/logout'
-      path: '/auth/logout'
-      fullPath: '/auth/logout'
-      preLoaderRoute: typeof AuthLogoutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/login': {
-      id: '/auth/login'
-      path: '/auth/login'
-      fullPath: '/auth/login'
-      preLoaderRoute: typeof AuthLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/callback': {
-      id: '/auth/callback'
-      path: '/auth/callback'
-      fullPath: '/auth/callback'
-      preLoaderRoute: typeof AuthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_main/notifications': {
-      id: '/_main/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof MainNotificationsRouteImport
+    '/_main/admin': {
+      id: '/_main/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof MainAdminRouteImport
       parentRoute: typeof MainRouteRoute
     }
     '/_main/explore': {
@@ -273,18 +248,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainExploreRouteImport
       parentRoute: typeof MainRouteRoute
     }
-    '/_main/user/$id': {
-      id: '/_main/user/$id'
-      path: '/user/$id'
-      fullPath: '/user/$id'
-      preLoaderRoute: typeof MainUserIdRouteImport
+    '/_main/notifications': {
+      id: '/_main/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof MainNotificationsRouteImport
       parentRoute: typeof MainRouteRoute
+    }
+    '/_main/settings': {
+      id: '/_main/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof MainSettingsRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
+    '/auth/login': {
+      id: '/auth/login'
+      path: '/auth/login'
+      fullPath: '/auth/login'
+      preLoaderRoute: typeof AuthLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/logout': {
+      id: '/auth/logout'
+      path: '/auth/logout'
+      fullPath: '/auth/logout'
+      preLoaderRoute: typeof AuthLogoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/register': {
+      id: '/auth/register'
+      path: '/auth/register'
+      fullPath: '/auth/register'
+      preLoaderRoute: typeof AuthRegisterRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_main/communities/$id': {
       id: '/_main/communities/$id'
       path: '/communities/$id'
       fullPath: '/communities/$id'
       preLoaderRoute: typeof MainCommunitiesIdRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
+    '/_main/post/$id': {
+      id: '/_main/post/$id'
+      path: '/post/$id'
+      fullPath: '/post/$id'
+      preLoaderRoute: typeof MainPostIdRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
+    '/_main/user/$id': {
+      id: '/_main/user/$id'
+      path: '/user/$id'
+      fullPath: '/user/$id'
+      preLoaderRoute: typeof MainUserIdRouteImport
       parentRoute: typeof MainRouteRoute
     }
     '/communities/$id/settings': {
@@ -305,18 +322,24 @@ declare module '@tanstack/react-router' {
 }
 
 interface MainRouteRouteChildren {
+  MainAdminRoute: typeof MainAdminRoute
   MainExploreRoute: typeof MainExploreRoute
   MainNotificationsRoute: typeof MainNotificationsRoute
+  MainSettingsRoute: typeof MainSettingsRoute
   MainIndexRoute: typeof MainIndexRoute
   MainCommunitiesIdRoute: typeof MainCommunitiesIdRoute
+  MainPostIdRoute: typeof MainPostIdRoute
   MainUserIdRoute: typeof MainUserIdRoute
 }
 
 const MainRouteRouteChildren: MainRouteRouteChildren = {
+  MainAdminRoute: MainAdminRoute,
   MainExploreRoute: MainExploreRoute,
   MainNotificationsRoute: MainNotificationsRoute,
+  MainSettingsRoute: MainSettingsRoute,
   MainIndexRoute: MainIndexRoute,
   MainCommunitiesIdRoute: MainCommunitiesIdRoute,
+  MainPostIdRoute: MainPostIdRoute,
   MainUserIdRoute: MainUserIdRoute,
 }
 
@@ -341,11 +364,9 @@ const CommunitiesIdSettingsRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   MainRouteRoute: MainRouteRouteWithChildren,
   ErrorRoute: ErrorRoute,
-  AuthCallbackRoute: AuthCallbackRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthLogoutRoute: AuthLogoutRoute,
   AuthRegisterRoute: AuthRegisterRoute,
-  PostIdRoute: PostIdRoute,
   CommunitiesIdSettingsRouteRoute: CommunitiesIdSettingsRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport

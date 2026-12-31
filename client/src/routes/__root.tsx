@@ -1,12 +1,20 @@
-import { createRootRoute, Outlet } from "@tanstack/react-router";
+import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useThemeToggler, useWs } from "../hooks";
-import { queryClient } from "../main";
+import ErrorComponent, { NotFoundComponent } from "../components/ErrorComponent";
 
-export const Route = createRootRoute({
+export interface RouterContext {
+  queryClient: QueryClient;
+}
+
+export const Route = createRootRouteWithContext<RouterContext>()({
   component: Root,
+  errorComponent: ErrorComponent,
+  notFoundComponent: NotFoundComponent,
 });
 
 function Root() {
+  const queryClient = useQueryClient();
   useThemeToggler();
   useWs(queryClient);
 

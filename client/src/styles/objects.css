@@ -1,0 +1,139 @@
+/* Pure structural OOCSS layout primitives (no colors/skins). */
+@layer objects {
+  .app-shell {
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    padding-top: var(--topbar-height);
+
+    @media (min-width: 80rem) {
+      max-width: 82rem;
+      margin: 0 auto;
+      padding-inline: var(--space-4);
+      gap: var(--space-6);
+    }
+  }
+
+  .app-main {
+    width: 100%;
+    max-width: var(--feed-max-width);
+    min-height: calc(100vh - var(--topbar-height));
+    padding-top: 0;
+    padding-bottom: calc(var(--bar-height) + var(--space-4));
+
+    @media (min-width: 80rem) {
+      padding-bottom: var(--space-6);
+    }
+  }
+
+  .app-aside {
+    display: none;
+
+    @media (min-width: 80rem) {
+      display: block;
+      width: var(--aside-width);
+      flex-shrink: 0;
+    }
+  }
+
+  .feed-column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-3) var(--space-6);
+
+    @media (min-width: 80rem) {
+      padding-inline: 0;
+    }
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .stack--0 {
+    gap: 0;
+  }
+
+  .stack--xs {
+    gap: var(--space-1);
+  }
+
+  .stack--md {
+    gap: var(--space-3);
+  }
+
+  .stack--lg {
+    gap: var(--space-4);
+  }
+
+  .stack--xl {
+    gap: var(--space-6);
+  }
+
+  .cluster {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .cluster--xs {
+    gap: var(--space-1);
+  }
+
+  .cluster--md {
+    gap: var(--space-3);
+  }
+
+  .cluster--lg {
+    gap: var(--space-4);
+  }
+
+  .cluster--wrap {
+    flex-wrap: wrap;
+  }
+
+  .cluster--end {
+    justify-content: flex-end;
+  }
+
+  .cluster--center {
+    justify-content: center;
+  }
+
+  .split {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .center-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: var(--space-4);
+    padding: var(--space-8) var(--space-4);
+  }
+
+  .divider-t {
+    border-top: 1px solid var(--border);
+  }
+
+  .divider-b {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .divider-list > li + li,
+  .divider-list > div + div {
+    border-top: 1px solid var(--border);
+  }
+
+  .sentinel {
+    height: 1px;
+  }
+}

@@ -1,135 +1,201 @@
-import { createFileRoute, ErrorComponent, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
-
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useMemo, useRef, useState } from "react";
 import { Grid2X2, User, Users } from "lucide-react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { exploreSearchSchema } from "../../schemas";
 import { useDebounce, useInfiniteScroll } from "../../hooks";
-import type { CommunityType, PostType } from "../../types";
+import type { CommunityType, PostType, User as AppUser } from "../../types";
 import { api } from "../../api";
-import type { User as AppUser } from "../../types";
 import { SearchInput } from "../../components/SearchInput";
 import Post from "../../components/Post";
 import { NothingFound } from "../../components/Errors/NothingFound";
+import ErrorComponent from "../../components/ErrorComponent";
 import { getFromCdn } from "../../utils";
 import UserCard from "../../components/UserCard";
+
 const PAGE_SIZE = 10;
 
 const tabs = [
-  { icon: <Grid2X2 />, name: "Posts" },
-  { icon: <Users />, name: "Communities" },
-  { icon: <User />, name: "Users" },
+  { icon: <Grid2X2 size={18} />, name: "Posts" as const },
+  { icon: <Users size={18} />, name: "Communities" as const },
+  { icon: <User size={18} />, name: "Users" as const },
 ];
 
 export const Route = createFileRoute("/_main/explore")({
   validateSearch: (search) => exploreSearchSchema.parse(search),
   component: ExplorePage,
-  errorComponent: ErrorComponent,
 });
 
-
 function ExplorePage() {
-  const [activeTab, setActiveTab] = useState(0);
-  const [queryString, setQueryString] = useState("");
-  const query = useDebounce(queryString);
+  const { tab: activeTabName, q } = useSearch({ from: "/_main/explore" });
+  return <ExploreContent key={q ?? ""} initialQuery={q ?? ""} activeTabName={activeTabName} />;
+}
+
+function ExploreContent({
+  initialQuery,
+  activeTabName,
+}: {
+  initialQuery: string;
+  activeTabName: (typeof tabs)[number]["name"];
+}) {
+  const navigate = useNavigate({ from: "/explore" });
+  const [queryString, setQueryString] = useState(initialQuery);
+  const query = useDebounce(queryString.trim());
+  const encodedQuery = encodeURIComponent(query);
 
   const postsQ = useInfiniteQuery<PostType[]>({
     queryKey: ["posts-explore", query],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.get(`posts?query=${query}&page=${pageParam}&size=${PAGE_SIZE}`),
-    getNextPageParam: (lastPage, allPages) => (lastPage?.length === PAGE_SIZE ? allPages.length : undefined),
-    enabled: activeTab === 0,
+    queryFn: ({ pageParam }) =>
+      api.get(`posts?query=${encodedQuery}&page=${pageParam}&size=${PAGE_SIZE}`),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage?.length === PAGE_SIZE ? allPages.length : undefined,
+    enabled: activeTabName === "Posts",
     placeholderData: keepPreviousData,
   });
+
   const comsQ = useInfiniteQuery<CommunityType[]>({
     queryKey: ["communities-explore", query],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.get(`communities?name=${query}&page=${pageParam}&size=${PAGE_SIZE}`),
-    getNextPageParam: (lastPage, allPages) => (lastPage?.length === PAGE_SIZE ? allPages.length : undefined),
-    enabled: activeTab === 1,
+    queryFn: ({ pageParam }) =>
+      api.get(`communities?name=${encodedQuery}&page=${pageParam}&size=${PAGE_SIZE}`),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage?.length === PAGE_SIZE ? allPages.length : undefined,
+    enabled: activeTabName === "Communities",
     placeholderData: keepPreviousData,
   });
+
   const peopleQ = useInfiniteQuery<AppUser[]>({
     queryKey: ["users-explore", query],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.get(`users?userName=${query}&page=${pageParam}&size=${PAGE_SIZE}`),
-    getNextPageParam: (lastPage, allPages) => (lastPage?.length === PAGE_SIZE ? allPages.length : undefined),
-    enabled: activeTab === 2,
+    queryFn: ({ pageParam }) =>
+      api.get(`users?name=${encodedQuery}&page=${pageParam}&size=${PAGE_SIZE}`),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage?.length === PAGE_SIZE ? allPages.length : undefined,
+    enabled: activeTabName === "Users",
     placeholderData: keepPreviousData,
   });
 
-  const activeQ = { 0: postsQ, 1: comsQ, 2: peopleQ }[activeTab] ?? postsQ;
-  const posts = postsQ.data?.pages.flat() ?? [];
-  const coms = comsQ.data?.pages.flat() ?? [];
-  const people = peopleQ.data?.pages.flat() ?? [];
+  const activeQ =
+    activeTabName === "Posts" ? postsQ : activeTabName === "Communities" ? comsQ : peopleQ;
 
-  const scrollRef = useRef(null);
-  useInfiniteScroll(scrollRef, activeQ.fetchNextPage, activeQ.hasNextPage ?? false, activeQ.isFetchingNextPage);
+  const posts = useMemo(
+    () => (activeTabName === "Posts" ? postsQ.data?.pages.flat() ?? [] : []),
+    [activeTabName, postsQ.data],
+  );
+  const coms = useMemo(
+    () => (activeTabName === "Communities" ? comsQ.data?.pages.flat() ?? [] : []),
+    [activeTabName, comsQ.data],
+  );
+  const people = useMemo(
+    () => (activeTabName === "Users" ? peopleQ.data?.pages.flat() ?? [] : []),
+    [activeTabName, peopleQ.data],
+  );
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useInfiniteScroll(
+    scrollRef,
+    activeQ.fetchNextPage,
+    activeQ.hasNextPage ?? false,
+    activeQ.isFetchingNextPage,
+  );
 
   return (
-    <div className="card min-h-screen border-y-0 rounded-none p-0 gap-0">
-      <h1 className="text-xl p-2">Explore</h1>
+    <div className="feed-column">
+      <header className="page-header">
+        <div className="stack stack--0">
+          <h1 className="page-header__title">Explore</h1>
+          <p className="page-header__sub">Discover posts, communities, and people.</p>
+        </div>
+      </header>
 
-      <div className="p-2">
+      <div className="search-card">
         <SearchInput onChange={setQueryString} value={queryString} />
       </div>
 
-      <div className="flex items-center h-12 border-y border-tw-light-border dark:border-tw-border bg-tw-light-surface/50 dark:bg-tw-surface/50 backdrop-blur-sm sticky top-0 z-10">
-        {tabs.map((tab, index) => (
+      <div className="tabs">
+        {tabs.map((tab) => (
           <button
-            key={index}
+            key={tab.name}
             type="button"
-            onClick={() => setActiveTab(index)}
-            className={`flex items-center justify-center gap-1.5 h-full w-full text-sm transition-colors
-              ${index === activeTab ? "text-tw-primary bg-tw-primary/20 font-bold" : "text-tw-muted hover:text-tw-light-text dark:hover:text-tw-text"}`}
+            onClick={() => navigate({ search: { tab: tab.name, q: queryString.trim() || undefined } })}
+            className={`tab ${tab.name === activeTabName ? "tab--active" : ""}`}
           >
             {tab.icon} {tab.name}
           </button>
         ))}
       </div>
 
-      <ul className="flex flex-col divide-y divide-tw-light-border dark:divide-tw-border">
-        {activeTab === 0 &&
-          (posts.length > 0 ? (
-            posts.map((p) => (
+      {activeQ.isError && (
+        <div className="card">
+          <ErrorComponent error={activeQ.error} reset={() => void activeQ.refetch()} compact />
+        </div>
+      )}
+
+      {!activeQ.isError && activeTabName === "Posts" &&
+        (posts.length > 0 ? (
+          <ul className="stack stack--md">
+            {posts.map((p) => (
               <li key={p.id}>
                 <Post {...p} />
               </li>
-            ))
-          ) : (
+            ))}
+          </ul>
+        ) : (
+          <div className="card">
             <NothingFound message="No posts found." />
-          ))}
+          </div>
+        ))}
 
-        {activeTab === 1 &&
-          (coms.length > 0 ? (
-            coms.map((c) => (
+      {!activeQ.isError && activeTabName === "Communities" &&
+        (coms.length > 0 ? (
+          <ul className="stack stack--md">
+            {coms.map((c) => (
               <li key={c.id}>
-                <Link to="/communities/$id" params={{ id: String(c.id) }} search={{ posts: "hot", time: "month" }} className="card-interactive items-center gap-3 p-4">
-                  <img src={c.image ? getFromCdn(c.image) : "/avatar.png"} alt="" className="avatar size-10" />
+                <Link
+                  to="/communities/$id"
+                  params={{ id: String(c.id) }}
+                  search={{ posts: "hot", time: "month" }}
+                  className="card card--interactive cluster cluster--md p-4"
+                >
+                  <img
+                    src={c.image ? getFromCdn(c.image) : "/avatar.png"}
+                    alt={c.name}
+                    loading="lazy"
+                    width={40}
+                    height={40}
+                    className="avatar avatar--md"
+                  />
                   <div className="min-w-0">
-                    <p className="font-medium truncate">{c.name}</p>
-                    {c.description && <p className="text-xs opacity-70 line-clamp-1">{c.description}</p>}
+                    <p className="font-semibold truncate">{c.name}</p>
+                    {c.description && <p className="text-xs muted line-clamp-1">{c.description}</p>}
                   </div>
                 </Link>
               </li>
-            ))
-          ) : (
+            ))}
+          </ul>
+        ) : (
+          <div className="card">
             <NothingFound message="No communities found." />
-          ))}
+          </div>
+        ))}
 
-        {activeTab === 2 &&
-          (people.length > 0 ? (
-            people.map((u) => (
+      {!activeQ.isError && activeTabName === "Users" &&
+        (people.length > 0 ? (
+          <ul className="stack stack--md">
+            {people.map((u) => (
               <li key={u.id}>
                 <UserCard {...u} />
               </li>
-            ))
-          ) : (
+            ))}
+          </ul>
+        ) : (
+          <div className="card">
             <NothingFound message="No users found." />
-          ))}
+          </div>
+        ))}
 
-        <div ref={scrollRef} />
-      </ul>
+      <div ref={scrollRef} className="sentinel" />
     </div>
   );
 }

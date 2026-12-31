@@ -11,7 +11,7 @@ public class ChannelParticipant
     public long ChannelId { get; set; }
     public Channel Channel { get; set; } = null!;
 
-    public string UserId { get; set; }
+    public string UserId { get; set; } = string.Empty;
     public ApplicationUser User { get; set; } = null!;
 
     public ChannelRole Role { get; set; } = ChannelRole.MEMBER;

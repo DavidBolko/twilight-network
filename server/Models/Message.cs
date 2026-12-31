@@ -14,7 +14,7 @@ public class Message
     public long ChannelId { get; set; }
     public Channel Channel { get; set; } = null!;
 
-    public string SenderId { get; set; }
+    public string SenderId { get; set; } = string.Empty;
     public ApplicationUser Sender { get; set; } = null!;
 
     public MessageType Type { get; set; } = MessageType.TEXT;

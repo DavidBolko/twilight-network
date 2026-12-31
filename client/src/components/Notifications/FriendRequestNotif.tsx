@@ -1,42 +1,92 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
-import type { Actor } from "../../types";
+import { useToast } from "../../hooks";
+import { getDisplayName, type Actor } from "../../types";
+import { getFromCdn } from "../../utils";
 
-export default function FriendRequestNotif({ actor, resourceId }: { actor: Actor | null; resourceId: string | null }) {
+export default function FriendRequestNotif({
+  actor,
+  resourceId,
+}: {
+  actor: Actor | null;
+  resourceId: string | null;
+}) {
   const queryClient = useQueryClient();
-
-  const { data: isFriend } = useQuery<boolean>({
-    queryKey: ["isFriend", actor?.id],
-    queryFn: () => api.get(`friendship/${actor?.id}`),
-    enabled: !!actor,
-  });
+  const toast = useToast();
+  const [status, setStatus] = useState<"idle" | "accepted" | "declined">("idle");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!actor || !resourceId) return null;
 
+  const displayName = getDisplayName(actor);
+
   const accept = async () => {
-    await api.patch(`friendship/${resourceId}/accept`);
-    queryClient.invalidateQueries({ queryKey: ["isFriend", actor.id] });
-    queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      await api.patch(`friendship/${encodeURIComponent(resourceId)}/accept`);
+      setStatus("accepted");
+      toast.success("Friend request accepted", { description: displayName });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["friendshipStatus", actor.id] }),
+        queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+        queryClient.invalidateQueries({ queryKey: ["channels"] }),
+      ]);
+    } catch {
+      setError("Failed to accept request.");
+      toast.error("Failed to accept request");
+    } finally {
+      setPending(false);
+    }
   };
 
   const decline = async () => {
-    await api.patch(`friendship/${resourceId}/decline`);
-    queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      await api.patch(`friendship/${encodeURIComponent(resourceId)}/decline`);
+      setStatus("declined");
+      toast.info("Friend request declined");
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    } catch {
+      setError("Failed to decline request.");
+      toast.error("Failed to decline request");
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
-    <div className="card-muted card-interactive flex flex-row items-center gap-3 p-3">
-      <img src={actor.avatar ?? "/anonymous.png"} className="avatar size-10" alt="" />
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
-        <p className="text-xs font-bold">{actor.userName} wants to be your friend.</p>
-        {!isFriend ? (
-          <div className="flex flex-row gap-1">
-            <button className="btn btn-primary" onClick={accept}>Accept</button>
-            <button className="btn btn-danger" onClick={decline}>Decline</button>
+    <div className="card card--interactive cluster cluster--md p-4">
+      <img
+        src={getFromCdn(actor.avatar)}
+        className="avatar avatar--md"
+        alt={displayName}
+        loading="lazy"
+        width={40}
+        height={40}
+      />
+      <div className="stack stack--xs flex-1 min-w-0">
+        <p className="text-xs font-bold">{displayName} wants to be your friend.</p>
+        {status === "idle" ? (
+          <div className="cluster cluster--xs">
+            <button type="button" className="btn btn--primary" disabled={pending} onClick={accept}>
+              Accept
+            </button>
+            <button type="button" className="btn btn--danger" disabled={pending} onClick={decline}>
+              Decline
+            </button>
           </div>
         ) : (
-          <p className="text-xs text-tw-muted">You are now friends.</p>
+          <p className="text-xs muted">
+            {status === "accepted" ? "You are now friends." : "Request declined."}
+          </p>
         )}
+        {error && <p className="form-error">{error}</p>}
       </div>
     </div>
   );

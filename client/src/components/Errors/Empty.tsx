@@ -1,8 +1,14 @@
-export function Empty({ message = "The Twilight Owl is sleeping, there is nothing she can show you right now." }: { message?: string }) {
+export function Empty({
+  message = "Nothing here right now. Check back after dusk.",
+}: {
+  message?: string;
+}) {
   return (
-    <div className="flex flex-col items-center justify-center py-16">
-      <img src="/empty.png" className="size-64" />
-      <p className="text-sm opacity-70 p-4 max-w-72 text-center break-words">{message}</p>
+    <div className="center-box py-8">
+      <div className="mascot-frame" aria-hidden="true">
+        <img src="/empty.png" alt="" className="mascot-frame__img" />
+      </div>
+      <p className="state-box__text">{message}</p>
     </div>
   );
 }

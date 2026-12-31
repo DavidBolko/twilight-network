@@ -4,20 +4,21 @@ namespace server.Dto.Auth;
 
 public class RegisterDto
 {
-    [Required]
-    [StringLength(30, MinimumLength = 3)]
-    [RegularExpression("^[A-Za-z0-9 _-]+$", ErrorMessage = "Name contains invalid characters.")]
-    public string UserName {get; set;} = string.Empty;
+    [Required(ErrorMessage = "First name is required.")]
+    [MaxLength(100, ErrorMessage = "First name is too long.")]
+    public string FirstName { get; set; } = string.Empty;
 
-    [Required]
-    [EmailAddress]
-    public string Email {get; set;} = String.Empty;
+    [Required(ErrorMessage = "Last name is required.")]
+    [MaxLength(100, ErrorMessage = "Last name is too long.")]
+    public string LastName { get; set; } = string.Empty;
 
-    [Required]
-    [MinLength(6)]
-    public string Password {get; set;} = String.Empty;
-    
-    [Required]
-    [MinLength(6)]
-    public string Password2 {get; set;} = String.Empty;
+    [Required(ErrorMessage = "Email is required.")]
+    [EmailAddress(ErrorMessage = "Invalid email address.")]
+    [MaxLength(256, ErrorMessage = "Email is too long.")]
+    public string Email { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Password is required.")]
+    [MinLength(8, ErrorMessage = "Password must be at least 8 characters.")]
+    [MaxLength(128, ErrorMessage = "Password is too long.")]
+    public string Password { get; set; } = string.Empty;
 }

@@ -1,23 +1,35 @@
-import { createFileRoute } from "@tanstack/react-router";
-import Loader from "../../components/Loader.tsx";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { api } from "../../api.ts";
-
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "../../api";
+import { useToast } from "../../hooks";
+import Loader from "../../components/Loader";
 
 export const Route = createFileRoute("/auth/logout")({
   component: Logout,
 });
 
 function Logout() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const toast = useToast();
+
   useEffect(() => {
     const logout = async () => {
-      await api.post("/auth/logout", {});
-
-      window.location.href = "/";
+      try {
+        await api.post("auth/logout");
+      } catch {
+        // Ignore if session already expired
+      } finally {
+        queryClient.setQueryData(["currentUser"], null);
+        queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "currentUser" });
+        toast.info("Signed out");
+        await navigate({ to: "/", search: { posts: "hot", time: "all" } });
+      }
     };
 
-    logout();
-  }, []);
+    void logout();
+  }, [queryClient, navigate, toast]);
 
   return (
     <div className="pt-64">
