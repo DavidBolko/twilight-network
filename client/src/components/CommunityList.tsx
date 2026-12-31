@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
-import { useState } from "react";
-
+import { useMemo, useState } from "react";
 import { getFromCdn } from "../utils";
 import Modal from "./Modal";
 import CreateCommunity from "./CreateCommunity";
@@ -19,57 +18,62 @@ export default function CommunityList({ title, data, allowCreate }: CommunityLis
   const [collapsed, setCollapsed] = useState(true);
   const [open, setOpen] = useState(false);
 
-  const preview = data.slice(0, PREVIEW_COUNT);
-  const rest = data.slice(PREVIEW_COUNT);
+  const visibleItems = useMemo(
+    () => (collapsed ? data.slice(0, PREVIEW_COUNT) : data),
+    [data, collapsed],
+  );
+  const restCount = Math.max(0, data.length - PREVIEW_COUNT);
 
   return (
     <div className="panel">
-      <div className="flex items-center justify-between p-2 w-full">
-        <span className="flex gap-2 items-center">
-          <p className="text-sm font-semibold opacity-60">{title}</p>
-          {allowCreate && (
-            <button
-              onClick={() => setOpen(true)}
-              className="link p-0 text-xs opacity-60 hover:opacity-100 justify-start"
-            >
-              <PlusIcon size={20} />
-            </button>
-          )}
-        </span>
+      <div className="split sidebar__section-title">
+        <p className="micro-label">{title}</p>
+        {allowCreate && (
+          <button
+            type="button"
+            aria-label="Create community"
+            onClick={() => setOpen(true)}
+            className="btn--icon btn--icon-primary btn--icon-sm"
+          >
+            <PlusIcon size={15} />
+          </button>
+        )}
       </div>
 
-      {data.length === 0 && <p className="text-xs p-2 italic opacity-50">Nothing here yet.</p>}
+      {data.length === 0 && <p className="text-xs p-2 italic muted">Nothing here yet.</p>}
 
-      {[...preview, ...(!collapsed ? rest : [])].map((c) => (
+      {visibleItems.map((c) => (
         <Link
           key={c.id}
           to="/communities/$id"
           params={{ id: String(c.id) }}
           search={{ posts: "hot", time: "all" }}
-          className="link w-full justify-between"
+          className="nav-link"
         >
-          <div className="flex items-center gap-2 overflow-hidden text-sm">
-            <img
-              className="size-6 rounded-full object-cover"
-              src={c.image ? getFromCdn(c.image) : "/avatar.png"}
-              alt=""
-            />
-            <span className="truncate">{c.name}</span>
-          </div>
+          <img
+            className="avatar avatar--xs"
+            src={getFromCdn(c.image)}
+            alt={c.name}
+            loading="lazy"
+            width={24}
+            height={24}
+          />
+          <span className="text-sm truncate">{c.name}</span>
         </Link>
       ))}
 
-      {rest.length > 0 && (
+      {restCount > 0 && (
         <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="text-xs opacity-50 hover:opacity-100 text-left px-2 py-1 transition-opacity"
+          type="button"
+          onClick={() => setCollapsed((prev) => !prev)}
+          className="text-xs muted p-2 w-fit"
         >
-          {collapsed ? `Show ${rest.length} more...` : "Show less"}
+          {collapsed ? `Show ${restCount} more...` : "Show less"}
         </button>
       )}
 
       {open && (
-        <Modal onClose={() => setOpen(false)} background lightbox={false}>
+        <Modal onClose={() => setOpen(false)} background lightbox={false} title="Create Community">
           <div className="p-4">
             <CreateCommunity setIsOpen={setOpen} />
           </div>

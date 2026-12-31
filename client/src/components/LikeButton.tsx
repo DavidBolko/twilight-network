@@ -1,41 +1,88 @@
 import { useState, type SyntheticEvent } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { HeartIcon } from "lucide-react";
 import { api, ApiError } from "../api";
 
 type Props = {
   filled: boolean;
   count: number;
-  id: number;
+  id: string;
 };
 
+type LikeResponse = { liked: boolean; likesCount: number };
+
 export default function LikeButton({ filled: initialFilled, count: initialCount, id }: Props) {
-  const [filled, setFilled] = useState(initialFilled);
-  const [count, setCount] = useState(initialCount);
+  const navigate = useNavigate();
+  const [override, setOverride] = useState<{
+    baseFilled: boolean;
+    baseCount: number;
+    filled: boolean;
+    count: number;
+  } | null>(null);
 
-  const setLike = async (e: SyntheticEvent) => {
-    e.stopPropagation();
+  const isSynced =
+    override !== null &&
+    override.baseFilled === initialFilled &&
+    override.baseCount === initialCount;
 
-    setFilled(!filled);
-    setCount((prev) => (filled ? prev - 1 : prev + 1));
+  const filled = isSynced ? override.filled : initialFilled;
+  const count = isSynced ? override.count : initialCount;
 
-    try {
-      await api.put(`posts/${id}/like`);
-    } catch (err) {
-      setFilled(filled);
-      setCount(initialCount);
-
-      if (err instanceof ApiError && err.status === 401) {
-        window.location.href = "/auth/login";
+  const likeMutation = useMutation<LikeResponse, unknown, void, { prevFilled: boolean; prevCount: number }>({
+    mutationFn: () => api.put<LikeResponse>(`posts/${encodeURIComponent(id)}/like`),
+    onMutate: () => {
+      const prevFilled = filled;
+      const prevCount = count;
+      setOverride({
+        baseFilled: initialFilled,
+        baseCount: initialCount,
+        filled: !prevFilled,
+        count: prevFilled ? Math.max(0, prevCount - 1) : prevCount + 1,
+      });
+      return { prevFilled, prevCount };
+    },
+    onSuccess: (res) => {
+      if (res) {
+        setOverride({
+          baseFilled: initialFilled,
+          baseCount: initialCount,
+          filled: res.liked,
+          count: res.likesCount,
+        });
       }
-    }
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx) {
+        setOverride({
+          baseFilled: initialFilled,
+          baseCount: initialCount,
+          filled: ctx.prevFilled,
+          count: ctx.prevCount,
+        });
+      }
+      if (err instanceof ApiError && err.status === 401) {
+        void navigate({ to: "/auth/login", search: { redirect: window.location.pathname } });
+      }
+    },
+  });
+
+  const handleClick = (e: SyntheticEvent) => {
+    e.stopPropagation();
+    if (!likeMutation.isPending) likeMutation.mutate();
   };
 
   return (
-    <div className="flex gap-1 text-sm ml-2 items-center">
-      <button onClick={setLike} className="flex items-center hover:cursor-pointer">
-        {filled ? <HeartIcon fill="white" className="w-4 h-4" /> : <HeartIcon className="w-4 h-4" />}
-      </button>
-      <p>{count} likes</p>
-    </div>
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={likeMutation.isPending}
+      aria-label={filled ? "Unlike post" : "Like post"}
+      aria-pressed={filled}
+      className={`action-pill ${filled ? "action-pill--liked" : ""}`}
+    >
+      <HeartIcon size={15} strokeWidth={1.85} fill={filled ? "currentColor" : "none"} />
+      <span>{count}</span>
+    </button>
   );
 }

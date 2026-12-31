@@ -29,6 +29,10 @@ public class AppDbContext : DbContext
         builder.Entity<ApplicationUser>()
             .HasKey(u => u.Id);
 
+        builder.Entity<ApplicationUser>()
+            .HasIndex(u => u.Email)
+            .IsUnique();
+
         builder.Entity<Community>()
             .HasIndex(c => c.Name)
             .IsUnique();
@@ -107,5 +111,36 @@ public class AppDbContext : DbContext
 
         builder.Entity<ChannelParticipant>()
             .HasKey(cp => new { cp.ChannelId, cp.UserId });
+
+        builder.Entity<ChannelParticipant>()
+            .HasIndex(cp => cp.UserId);
+
+        builder.Entity<Notification>()
+            .HasIndex(n => new { n.UserId, n.CreatedAt });
+
+        builder.Entity<Notification>()
+            .HasIndex(n => new { n.UserId, n.IsRead });
+
+        builder.Entity<Message>()
+            .HasIndex(m => new { m.ChannelId, m.CreatedAt });
+
+        builder.Entity<Post>()
+            .HasIndex(p => p.CreatedAt);
+
+        builder.Entity<Post>()
+            .HasIndex(p => new { p.CommunityId, p.CreatedAt });
+
+        builder.Entity<Post>()
+            .HasIndex(p => new { p.AuthorId, p.CreatedAt });
+
+        builder.Entity<Comment>()
+            .HasIndex(c => new { c.PostId, c.CreatedAt });
+
+        builder.Entity<Friendship>()
+            .HasIndex(f => new { f.RequesterId, f.AddresseeId })
+            .IsUnique();
+
+        builder.Entity<Channel>()
+            .HasIndex(c => c.LastMessageAt);
     }
 }

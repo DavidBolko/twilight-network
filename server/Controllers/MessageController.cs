@@ -1,11 +1,14 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
-using server;
 using Microsoft.EntityFrameworkCore;
+using server;
+using server.Models;
 
 [ApiController]
-[Route("channels/{channelId}/messages")]
+[Authorize]
+[Route("channels/{channelId:long}/messages")]
 public class MessagesController : ControllerBase
 {
     private readonly AppDbContext _context;
@@ -18,25 +21,50 @@ public class MessagesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetMessages(long channelId)
+    public async Task<IActionResult> GetMessages(
+        long channelId,
+        [FromQuery] int page = 0,
+        [FromQuery] int size = 50,
+        [FromQuery] long? beforeId = null)
     {
         var currentUserId = User.FindFirstValue("sub");
         if (currentUserId == null) return Unauthorized();
 
+        page = Math.Max(0, page);
+        size = Math.Clamp(size, 1, 50);
+
         var isMember = await _context.ChannelParticipants
+            .AsNoTracking()
             .AnyAsync(p => p.ChannelId == channelId && p.UserId == currentUserId);
         if (!isMember) return Forbid();
 
-        var messages = await _context.Messages
-            .Where(m => m.ChannelId == channelId && m.DeletedAt == null)
-            .OrderBy(m => m.CreatedAt)
-            .Select(m => new
+        IQueryable<Message> query = _context.Messages
+            .AsNoTracking()
+            .Where(m => m.ChannelId == channelId && m.DeletedAt == null);
+
+        if (beforeId.HasValue)
+        {
+            query = query
+                .Where(m => m.Id < beforeId.Value)
+                .OrderByDescending(m => m.Id)
+                .Take(size);
+        }
+        else
+        {
+            query = query
+                .OrderByDescending(m => m.Id)
+                .Skip(page * size)
+                .Take(size);
+        }
+
+        var messages = await query
+            .Select(m => new MessageDto
             {
-                m.Id,
-                m.Text,
-                m.Type,
-                m.CreatedAt,
-                m.EditedAt,
+                Id = m.Id,
+                ChannelId = m.ChannelId,
+                Text = m.Text ?? string.Empty,
+                Type = m.Type,
+                CreatedAt = m.CreatedAt,
                 SenderId = m.SenderId,
                 SenderFirstName = m.Sender.FirstName,
                 SenderLastName = m.Sender.LastName,
@@ -44,6 +72,7 @@ public class MessagesController : ControllerBase
             })
             .ToListAsync();
 
+        messages.Reverse();
         return Ok(messages);
     }
 
@@ -53,26 +82,65 @@ public class MessagesController : ControllerBase
         var currentUserId = User.FindFirstValue("sub");
         if (currentUserId == null) return Unauthorized();
 
-        var isMember = await _context.ChannelParticipants
-            .AnyAsync(p => p.ChannelId == channelId && p.UserId == currentUserId);
-        if (!isMember) return Forbid();
+        var text = dto.Text.Trim();
+        if (string.IsNullOrEmpty(text))
+            return BadRequest(new { message = "Message cannot be empty." });
+
+        var participant = await _context.ChannelParticipants
+            .Where(p => p.ChannelId == channelId && p.UserId == currentUserId)
+            .Select(p => new
+            {
+                p.Channel,
+                p.User.FirstName,
+                p.User.LastName,
+                p.User.Avatar
+            })
+            .FirstOrDefaultAsync();
+
+        if (participant == null) return Forbid();
+
+        if (participant.Channel.Type == ChannelType.DIRECT)
+        {
+            var otherUserId = await _context.ChannelParticipants
+                .AsNoTracking()
+                .Where(p => p.ChannelId == channelId && p.UserId != currentUserId)
+                .Select(p => p.UserId)
+                .FirstOrDefaultAsync();
+
+            if (otherUserId != null)
+            {
+                var isFriend = await _context.Friendships
+                    .AsNoTracking()
+                    .AnyAsync(f =>
+                        ((f.RequesterId == currentUserId && f.AddresseeId == otherUserId) ||
+                         (f.RequesterId == otherUserId && f.AddresseeId == currentUserId)) &&
+                        f.Status == FriendshipStatus.Accepted);
+
+                if (!isFriend)
+                    return Forbid();
+            }
+        }
 
         var message = new Message
         {
             ChannelId = channelId,
             SenderId = currentUserId,
-            Text = dto.Text,
+            Text = text,
             Type = MessageType.TEXT,
+            CreatedAt = DateTime.UtcNow
         };
 
         _context.Messages.Add(message);
-
-        var channel = await _context.Channels.FindAsync(channelId);
-        if (channel != null) channel.LastMessageAt = DateTime.UtcNow;
+        participant.Channel.LastMessageAt = message.CreatedAt;
 
         await _context.SaveChangesAsync();
 
-        var sender = await _context.Users.FindAsync(currentUserId);
+        await _context.ChannelParticipants
+            .Where(p => p.ChannelId == channelId && p.UserId == currentUserId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.LastReadMessageId, message.Id)
+                .SetProperty(p => p.LastReadAt, message.CreatedAt));
+
         var messageDto = new MessageDto
         {
             Id = message.Id,
@@ -81,12 +149,22 @@ public class MessagesController : ControllerBase
             Type = message.Type,
             CreatedAt = message.CreatedAt,
             SenderId = currentUserId,
-            SenderFirstName = sender?.FirstName,
-            SenderLastName = sender?.LastName,
-            SenderAvatar = sender?.Avatar
+            SenderFirstName = participant.FirstName,
+            SenderLastName = participant.LastName,
+            SenderAvatar = participant.Avatar
         };
 
-        await _hubContext.Clients.Group(channelId.ToString()).SendAsync("NewMessage", messageDto);
+        var participantUserIds = await _context.ChannelParticipants
+            .AsNoTracking()
+            .Where(p => p.ChannelId == channelId)
+            .Select(p => p.UserId)
+            .ToListAsync();
+
+        if (participantUserIds.Count > 0)
+        {
+            await _hubContext.Clients.Users(participantUserIds).SendAsync("NewMessage", messageDto);
+        }
+
         return Ok(messageDto);
     }
 }

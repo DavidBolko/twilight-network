@@ -1,8 +1,9 @@
-import { type SyntheticEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { getFromCdn } from "../utils";
 import type { CommunityType } from "../types";
 import { Link } from "@tanstack/react-router";
 import { api } from "../api";
+import { useToast } from "../hooks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 type CommunityCardProps = {
@@ -12,51 +13,100 @@ type CommunityCardProps = {
 
 export default function CommunityCard({ community, currentUserId }: CommunityCardProps) {
   const queryClient = useQueryClient();
-  
-  const isMember = community.members.some((m) => m.id === currentUserId);
+  const toast = useToast();
+  const baseIsMember = community.members?.some((m) => m.id === currentUserId) ?? false;
+  const baseMembersCount = community.membersCount ?? community.members?.length ?? 0;
+
+  const [override, setOverride] = useState<{
+    baseIsMember: boolean;
+    baseMembersCount: number;
+    isMember: boolean;
+    membersCount: number;
+  } | null>(null);
+
+  const isSynced =
+    override !== null &&
+    override.baseIsMember === baseIsMember &&
+    override.baseMembersCount === baseMembersCount;
+
+  const isMember = isSynced ? override.isMember : baseIsMember;
+  const membersCount = isSynced ? override.membersCount : baseMembersCount;
 
   const mutation = useMutation({
-    mutationFn: () => api.put(`/c/join/${community.id}`),
-    onSuccess: () => {
+    mutationFn: () => api.put(`communities/${encodeURIComponent(community.id)}/join`),
+    onMutate: () => {
+      const prevMember = isMember;
+      const prevCount = membersCount;
+      setOverride({
+        baseIsMember,
+        baseMembersCount,
+        isMember: !prevMember,
+        membersCount: Math.max(0, prevCount + (prevMember ? -1 : 1)),
+      });
+      return { prevMember, prevCount };
+    },
+    onSuccess: (_data, _vars, ctx) => {
+      if (ctx) {
+        toast.success(ctx.prevMember ? "Left community" : "Joined community", {
+          description: community.name,
+        });
+      }
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx) {
+        setOverride({
+          baseIsMember,
+          baseMembersCount,
+          isMember: ctx.prevMember,
+          membersCount: ctx.prevCount,
+        });
+      }
+      toast.error("Couldn't update membership");
+      console.error("Failed to update community membership:", err);
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["user-communities"] });
       queryClient.invalidateQueries({ queryKey: ["sidebar"] });
+      queryClient.invalidateQueries({ queryKey: ["community", community.id] });
       queryClient.invalidateQueries({ queryKey: ["user", currentUserId] });
     },
   });
 
   const handleJoin = (e: SyntheticEvent) => {
     e.preventDefault();
-    if (!currentUserId) return;
+    if (!currentUserId || mutation.isPending) return;
     mutation.mutate();
   };
 
   return (
-    <div className="panel hover:bg-tw-primary/5 flex-row items-center justify-between p-4 gap-4">
-      <Link 
-        className="flex flex-row items-center gap-4 flex-1 min-w-0" 
-        to="/communities/$id" 
-        search={{ posts: "hot", time: "month" }} 
+    <div className="card card--interactive split p-4">
+      <Link
+        className="cluster cluster--lg flex-1 min-w-0"
+        to="/communities/$id"
+        search={{ posts: "hot", time: "month" }}
         params={{ id: community.id }}
       >
-        <img 
-          src={getFromCdn(community.image)} 
-          alt={community.name} 
-          className="w-16 h-16 rounded-full object-cover shrink-0" 
+        <img
+          src={getFromCdn(community.image)}
+          alt={community.name}
+          loading="lazy"
+          width={64}
+          height={64}
+          className="avatar avatar--lg"
         />
-        <div className="flex flex-col min-w-0">
+        <div className="stack stack--0 min-w-0">
           <span className="font-semibold text-base truncate">{community.name}</span>
           {community.description && (
-            <span className="text-sm text-tw-muted line-clamp-1 italic">
-              {community.description}
-            </span>
+            <span className="text-sm muted line-clamp-1 italic">{community.description}</span>
           )}
-          <span className="text-xs text-tw-muted/60">{community.membersCount ?? community.members.length} members</span>
+          <span className="text-xs muted">{membersCount} members</span>
         </div>
       </Link>
 
       {currentUserId && (
-        <button 
-          className={`btn ${isMember ? "btn-danger" : "btn-primary"}`} 
+        <button
+          type="button"
+          className={`btn ${isMember ? "btn--danger" : "btn--primary"}`}
           onClick={handleJoin}
           disabled={mutation.isPending}
         >

@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Loader2Icon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../api.ts";
 import { createCommunitySchema } from "../types.ts";
+import { useToast } from "../hooks.tsx";
 
 type Props = {
   setIsOpen: (open: boolean) => void;
@@ -11,15 +12,23 @@ type Props = {
 
 export default function CreateCommunity({ setIsOpen }: Props) {
   const navigate = useNavigate();
+  const toast = useToast();
   const queryClient = useQueryClient();
 
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
   const [image, setImage] = useState<File | undefined>();
   const [preview, setPreview] = useState<string | null>(null);
+  const previewRef = useRef<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState("");
   const [categoryId, setCategoryId] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    };
+  }, []);
 
   const categoriesQ = useQuery({
     queryKey: ["categories"],
@@ -39,17 +48,27 @@ export default function CreateCommunity({ setIsOpen }: Props) {
       return;
     }
 
-    if (preview) URL.revokeObjectURL(preview);
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    const nextPreview = URL.createObjectURL(file);
+    previewRef.current = nextPreview;
     setImage(file);
-    setPreview(URL.createObjectURL(file));
+    setPreview(nextPreview);
   };
 
   const createCom = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
-    const validation = createCommunitySchema.safeParse({ name: title, description: desc, categoryId, image });
-    if (!validation.success) { setError(validation.error.issues[0].message); return; }
+    const validation = createCommunitySchema.safeParse({
+      name: title,
+      description: desc,
+      categoryId,
+      image,
+    });
+    if (!validation.success) {
+      setError(validation.error.issues[0].message);
+      return;
+    }
 
     try {
       setIsUploading(true);
@@ -59,49 +78,80 @@ export default function CreateCommunity({ setIsOpen }: Props) {
       form.append("categoryId", categoryId);
       if (image) form.append("image", image);
 
-      const community = await api.post<{ id: number }>("communities/create", form);
-      queryClient.invalidateQueries({ queryKey: ["communities"] });
+      const community = await api.post<{ id: string }>("communities/create", form);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["communities"] }),
+        queryClient.invalidateQueries({ queryKey: ["sidebar"] }),
+      ]);
       setIsOpen(false);
-      navigate({ to: `/communities/${community.id}` });
+      toast.success("Community created", { description: title.trim() });
+      await navigate({
+        to: "/communities/$id",
+        params: { id: community.id },
+        search: { posts: "hot", time: "all" },
+      });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "An unexpected error occurred.");
+      const msg = err instanceof ApiError ? err.message : "An unexpected error occurred.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsUploading(false);
     }
   };
 
   const errStr = error.toLowerCase();
-  const getOutline = (fields: string[]) => fields.some((f) => errStr.includes(f)) ? "form-input-error" : "";
+  const getOutline = (fields: string[]) => (fields.some((f) => errStr.includes(f)) ? "input-error" : "");
 
   return (
-    <form onSubmit={createCom} noValidate className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">Create a Community</h2>
-
-      <div className="flex gap-4 items-center">
-        <label className={`cursor-pointer w-20 h-20 flex flex-shrink-0 items-center justify-center border border-tw-light-border dark:border-tw-border rounded-full bg-black/10 overflow-hidden ${getOutline(["image", "file"])}`}>
+    <form onSubmit={createCom} noValidate className="stack stack--lg">
+      <div className="cluster cluster--lg">
+        <label className={`upload-avatar ${getOutline(["image", "file"])}`}>
           {preview ? (
-            <img src={preview} className="object-cover w-full h-full" alt="Preview" />
+            <img src={preview} alt="Community preview" />
           ) : (
-            <span className="text-[10px] text-center opacity-50 px-2">Upload Photo</span>
+            <span className="text-xs muted">Upload</span>
           )}
-          <input type="file" accept="image/*" className="hidden" onChange={handleImageSelect} />
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="hidden"
+            onChange={handleImageSelect}
+          />
         </label>
-        <input type="text" placeholder="Community title" value={title} onChange={(e) => setTitle(e.target.value)} className={`input-base flex-1 ${getOutline(["name", "title"])}`} />
+        <input
+          type="text"
+          placeholder="Community title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className={`flex-1 ${getOutline(["name", "title"])}`}
+        />
       </div>
 
-      <select className={`input-base ${getOutline(["category"])}`} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+      <select
+        className={getOutline(["category"])}
+        value={categoryId}
+        onChange={(e) => setCategoryId(e.target.value)}
+      >
         <option value="">Select category</option>
         {categoriesQ.data?.map((c) => (
-          <option key={c.id} value={c.id}>{c.name}</option>
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
         ))}
       </select>
 
-      <textarea placeholder="Describe your community..." value={desc} onChange={(e) => setDesc(e.target.value)} className={`input-base resize-none h-24 ${getOutline(["description"])}`} />
+      <textarea
+        placeholder="Describe your community..."
+        value={desc}
+        onChange={(e) => setDesc(e.target.value)}
+        className={getOutline(["description"])}
+        rows={4}
+      />
 
-      {error && <p className="form-error text-center">{error}</p>}
+      {error && <p className="form-alert">{error}</p>}
 
-      <button type="submit" className="btn btn-primary w-full" disabled={isUploading}>
-        {isUploading ? <Loader2Icon className="animate-spin mx-auto" /> : "Create Community"}
+      <button type="submit" className="btn btn--primary w-full" disabled={isUploading}>
+        {isUploading ? <Loader2Icon size={18} className="spin" /> : "Create Community"}
       </button>
     </form>
   );

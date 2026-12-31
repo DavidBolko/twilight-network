@@ -1,4 +1,4 @@
-import { SearchIcon } from "lucide-react";
+import { SearchIcon, XIcon } from "lucide-react";
 
 type SearchInputProps = {
   value: string;
@@ -10,17 +10,26 @@ type SearchInputProps = {
 
 export function SearchInput({ value, onChange, placeholder = "Search...", onFocus, onBlur }: SearchInputProps) {
   return (
-    <div className="input-wrap opacity-60 hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
-      <SearchIcon className="input-icon" />
+    <div className="input-wrap">
+      <SearchIcon className="input-icon" aria-hidden="true" />
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onFocus={onFocus}
         onBlur={onBlur}
         placeholder={placeholder}
-        className="input-with-icon"
         type="text"
       />
+      {value && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => onChange("")}
+          className="btn--icon btn--icon-sm search-clear"
+        >
+          <XIcon size={14} />
+        </button>
+      )}
     </div>
   );
 }

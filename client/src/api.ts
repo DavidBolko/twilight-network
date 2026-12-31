@@ -1,6 +1,4 @@
-import { auth } from "./auth/auth"; // Cesta k tvojmu súboru, kde exportuješ const auth
-
-const BASE_URL = import.meta.env.VITE_API_URL;
+const BASE_URL = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
@@ -12,28 +10,44 @@ export class ApiError extends Error {
 
 async function apiFetch<T>(url: string, method: string, body?: unknown): Promise<T> {
   const isFormData = body instanceof FormData;
-
-  const oidcUser = await auth.getUser();
-  const token = oidcUser?.access_token;
+  const normalizedUrl = url.replace(/^\/+/, "");
 
   const headers: HeadersInit = {
+    "X-Requested-With": "XMLHttpRequest",
     ...(!isFormData && { "Content-Type": "application/json" }),
-    ...(token && { Authorization: `Bearer ${token}` }),
   };
 
-  const res = await fetch(`${BASE_URL}/${url}`, {
+  const res = await fetch(`${BASE_URL}/${normalizedUrl}`, {
     method,
     credentials: "include",
     headers,
-    body: isFormData ? body : body ? JSON.stringify(body) : undefined,
+    body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
   });
 
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new ApiError(data.message ?? "Request failed.", res.status);
+    let message = "Request failed.";
+    const contentType = res.headers.get("content-type") ?? "";
+    if (contentType.includes("application/json")) {
+      const data = await res.json().catch(() => null);
+      if (typeof data === "string" && data.trim()) {
+        message = data;
+      } else if (data && typeof data === "object") {
+        const obj = data as { message?: string; title?: string };
+        message = obj.message ?? obj.title ?? message;
+      }
+    } else {
+      const text = await res.text().catch(() => "");
+      if (text.trim()) message = text;
+    }
+    throw new ApiError(message, res.status);
   }
 
   if (res.status === 204 || res.headers.get("content-length") === "0") {
+    return undefined as T;
+  }
+
+  const contentType = res.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) {
     return undefined as T;
   }
 

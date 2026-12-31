@@ -1,24 +1,54 @@
-import {createPortal} from "react-dom";
-import type {ReactNode} from "react";
-import {XIcon} from "lucide-react";
+import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { XIcon } from "lucide-react";
 
-export default function Modal({ children, onClose, background, lightbox, title }:{children:ReactNode, onClose:() => void, background:boolean, lightbox:boolean, title?:string}) {
-    const modalRoot = document.getElementById('modal-root');
+type ModalProps = {
+  children: ReactNode;
+  onClose: () => void;
+  background: boolean;
+  lightbox: boolean;
+  title?: string;
+};
 
-    if (!modalRoot) {
-        throw new Error("Missing #modal-root in HTML");
-    }
+export default function Modal({ children, onClose, background, lightbox, title }: ModalProps) {
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-xl flex items-end justify-center " onClick={onClose}>
-            <div className={`${background ? "card" : "panel"} ${lightbox ? "" : "sm:max-w-md"} flex-col w-full sm:rounded-xl sm:fixed sm:left-1/2 sm:top-1/2 sm:transform sm:-translate-x-1/2 sm:-translate-y-1/2`} onClick={(e) => e.stopPropagation()}>
-                <span className="flex justify-between items-center px-2 pb-2 border-b border-tw-border ">
-                    <p className="text-xl font-black uppercase italic">{title}</p>
-                    <button onClick={onClose} className="btn border-none"><XIcon className="text-tw-text  hover:text-indigo-600"/></button>
-                </span>
-                {children}
-            </div>
-        </div>,
-        modalRoot
-    );
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
+  const modalRoot = document.getElementById("modal-root") ?? document.body;
+
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title ?? "Dialog"}
+    >
+      <div
+        className={`${background ? "card card--flush" : "panel"} ${lightbox ? "modal-dialog--lightbox" : "modal-dialog"}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-dialog__header">
+          <p className="modal-dialog__title">{title}</p>
+          <button type="button" aria-label="Close modal" onClick={onClose} className="btn--icon btn--icon-primary">
+            <XIcon size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    modalRoot,
+  );
 }

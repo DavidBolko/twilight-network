@@ -1,3 +1,5 @@
+# For local dev with PostgreSQL only (without containerized server/client):
+#   docker compose up -d db
 services:
   db:
     image: postgres:16-alpine
@@ -5,9 +7,9 @@ services:
     environment:
       POSTGRES_DB: twilight
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: admin123
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - twilight_db:/var/lib/postgresql/data
     healthcheck:
@@ -16,40 +18,32 @@ services:
       timeout: 3s
       retries: 20
 
-  api:
-    build:
-      context: ./twilight-api
-      dockerfile: Dockerfile
-    container_name: twilight-api
+  server:
+    image: mcr.microsoft.com/dotnet/aspnet:11.0
+    container_name: twilight-server
     depends_on:
       db:
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/twilight
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: admin123
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      SERVER_PORT: 9173
-      UPLOAD_DIR: /app/uploads
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Host=db;Port=5432;Database=twilight;Username=postgres;Password=${POSTGRES_PASSWORD:-CHANGE_ME}
     ports:
-      - "9173:9173"
+      - "5277:8080"
     volumes:
-      - ./twilight-api/uploads:/app/uploads
+      - ./server/wwwroot/uploads:/app/wwwroot/uploads
+    working_dir: /app
+
   client:
     build:
-      context: ./twilight-client
+      context: ./client
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:5277
     container_name: twilight-client
     depends_on:
-      - api
-    environment:
-      VITE_API_URL: http://localhost:9173/api
+      - server
     ports:
-      - "5173:5173"
-    volumes:
-      - ./twilight-client:/app
-      - /app/node_modules
-    command: ["npm","run","dev","--","--host","0.0.0.0","--port","5173"]
+      - "5173:8080"
 
 volumes:
   twilight_db:

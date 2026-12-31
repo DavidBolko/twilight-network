@@ -1,27 +1,36 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { api, ApiError } from "../../api";
-import { loginSchema } from "../../validation";
-import type { z } from "zod";
-import { Lock, Mail } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Lock, Mail } from "lucide-react";
+import type { z } from "zod";
+import { api, ApiError } from "../../api";
+import { currentUserSchema, getDisplayName, loginSchema } from "../../types";
+import { useToast } from "../../hooks";
+
+function sanitizeRedirect(raw: unknown): string {
+  if (typeof raw !== "string") return "/";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return "/";
+  }
+  return trimmed;
+}
 
 export const Route = createFileRoute("/auth/login")({
   validateSearch: (search) => ({
-    redirect: (search.redirect as string) ?? "/",
+    redirect: sanitizeRedirect(search.redirect),
   }),
   component: Login,
 });
-
-const QUOTES = ["Your next chapter begins at twilight.", "Where moments glow.", "Not a feed. A feeling.", "Quiet social for loud minds."];
 
 function Login() {
   const { redirect } = Route.useSearch();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const quote = useMemo(() => QUOTES[Math.floor(Math.random() * QUOTES.length)], []);
+  const toast = useToast();
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const {
     register,
@@ -32,31 +41,31 @@ function Login() {
     mode: "onTouched",
   });
 
-  const [serverError, setServerError] = useState<string | null>(null);
-
   const submit = handleSubmit(async (data) => {
     setServerError(null);
     try {
-      const user = await api.post("auth/login", data);
+      const response = await api.post("auth/login", data);
+      const user = currentUserSchema.parse(response);
       queryClient.setQueryData(["currentUser"], user);
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "currentUser" });
+      toast.success("Welcome back", { description: getDisplayName(user) });
       await navigate({ to: redirect });
     } catch (e) {
-      if (e instanceof ApiError) {
-        setServerError(e.message);
-      } else {
-        setServerError("Unexpected error occurred.");
-      }
+      setServerError(e instanceof ApiError ? e.message : "Unexpected error occurred.");
     }
   });
-  return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-2">
-      <h1 className="text-5xl font-bold mb-8 tracking-tighter">TWILIGHT</h1>
 
-      <div className="card flex flex-col md:flex-row items-stretch max-w-[900px] w-full p-0 overflow-hidden shadow-2xl">
-        <form onSubmit={submit} className="flex justify-center flex-col gap-2 p-8 md:p-12 flex-1">
-          <div className="mb-2">
-            <h2 className="text-2xl font-bold">Welcome back</h2>
-            <p className="text-sm opacity-60">Log in to your account to continue.</p>
+  return (
+    <div className="auth-page">
+      <Link to="/" search={{ posts: "hot", time: "all" }} className="brand-mark auth-brand">
+        TWILIGHT
+      </Link>
+
+      <div className="card auth-card">
+        <form onSubmit={submit} className="auth-form" noValidate>
+          <div className="stack stack--xs">
+            <h1 className="text-2xl font-bold">Welcome back</h1>
+            <p className="text-sm muted">Sign in to continue to your feed.</p>
           </div>
 
           <div className="form-field">
@@ -65,7 +74,14 @@ function Login() {
             </label>
             <div className="input-wrap">
               <Mail className="input-icon" />
-              <input id="email" type="email" placeholder="you@example.com" className={errors.email ? "input-error" : ""} {...register("email")} />
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                className={errors.email ? "input-error" : ""}
+                {...register("email")}
+              />
             </div>
             {errors.email && <p className="form-error">{errors.email.message}</p>}
           </div>
@@ -76,28 +92,39 @@ function Login() {
             </label>
             <div className="input-wrap">
               <Lock className="input-icon" />
-              <input id="password" type="password" placeholder="••••••••" className={errors.password ? "input-error" : ""} {...register("password")} />
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                className={errors.password ? "input-error" : ""}
+                {...register("password")}
+              />
             </div>
             {errors.password && <p className="form-error">{errors.password.message}</p>}
           </div>
 
           {serverError && <p className="form-alert">{serverError}</p>}
 
-          <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full mt-4 py-2.5 text-base">
-            {isSubmitting ? "Logging in..." : "Login"}
+          <button type="submit" disabled={isSubmitting} className="btn btn--primary w-full mt-2">
+            {isSubmitting ? "Signing in..." : "Sign In"}
           </button>
 
-          <div className="flex flex-wrap items-center justify-center gap-1 mt-4">
-            <p className="text-sm opacity-60">Don't have an account?</p>
-            <Link to="/auth/register" className="text-sm font-bold text-tw-primary hover:underline">
-              Create an account
+          <p className="text-sm muted cluster cluster--center cluster--xs">
+            New to Twilight?
+            <Link to="/auth/register" className="link-inline">
+              Create account
             </Link>
-          </div>
+          </p>
         </form>
 
-        <div className="hidden md:flex flex-1 flex-col items-center justify-center p-10 gap-6">
-          <img src="/twilight.png" alt="Twilight" className="w-full max-w-[380px] h-auto object-contain drop-shadow-2xl" />
-          <h2 className="text-lg text-glow animate-pulse italic opacity-70 text-center max-w-[200px] leading-tight">"{quote}"</h2>
+        <div className="auth-aside" aria-hidden="true">
+          <div className="twilight-horizon__line" />
+          <div className="mascot-frame">
+            <img src="/twilight.png" alt="" className="mascot-frame__img mascot-frame__img--lg" />
+          </div>
+          <p className="twilight-horizon__caption">Quiet conversations after dusk.</p>
+          <p className="twilight-horizon__sub">No noise. No algorithmic clutter.</p>
         </div>
       </div>
     </div>

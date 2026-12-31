@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-
 import Modal from "./Modal";
 import { getFromCdn } from "../utils";
 
@@ -14,22 +13,30 @@ export default function Gallery({ images: rawImages }: Props) {
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    setIndex((current) => Math.min(current, Math.max(0, images.length - 1)));
+  const prev = useCallback(() => {
+    setIndex((current) => (current - 1 + images.length) % images.length);
   }, [images.length]);
+
+  const next = useCallback(() => {
+    setIndex((current) => (current + 1) % images.length);
+  }, [images.length]);
+
+  useEffect(() => {
+    if (!open || images.length <= 1) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") prev();
+      if (e.key === "ArrowRight") next();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, images.length, prev, next]);
 
   if (images.length === 0) return null;
 
   const currentImage = images[Math.min(index, images.length - 1)];
   const currentUrl = getFromCdn(currentImage);
-
-  const prev = () => {
-    setIndex((current) => (current - 1 + images.length) % images.length);
-  };
-
-  const next = () => {
-    setIndex((current) => (current + 1) % images.length);
-  };
 
   const openLightbox = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
@@ -38,12 +45,12 @@ export default function Gallery({ images: rawImages }: Props) {
 
   return (
     <>
-      <div className="rounded-lg overflow-hidden relative">
-        <button type="button" className="w-full max-h-[70vh] bg-black/10 dark:bg-white/5" onClick={openLightbox} aria-label="Open images">
-          <img src={currentUrl} alt="Post image" className="w-full h-full object-contain" loading="lazy" />
+      <div className="gallery__frame">
+        <button type="button" className="gallery__trigger" onClick={openLightbox} aria-label="Open images">
+          <img src={currentUrl} alt="Post image" loading="lazy" />
         </button>
 
-        {images.length > 1 ? (
+        {images.length > 1 && (
           <>
             <button
               type="button"
@@ -51,10 +58,10 @@ export default function Gallery({ images: rawImages }: Props) {
                 e.stopPropagation();
                 prev();
               }}
-              className="absolute left-2 top-1/2 -translate-y-1/2 p-2 rounded-md bg-tw-light-surface/30 hover:bg-tw-surface/60"
+              className="gallery__nav gallery__nav--prev"
               aria-label="Previous image"
             >
-              <ChevronLeft />
+              <ChevronLeft size={20} />
             </button>
 
             <button
@@ -63,42 +70,42 @@ export default function Gallery({ images: rawImages }: Props) {
                 e.stopPropagation();
                 next();
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-md bg-tw-light-surface/30 hover:bg-tw-surface/60"
+              className="gallery__nav gallery__nav--next"
               aria-label="Next image"
             >
-              <ChevronRight />
+              <ChevronRight size={20} />
             </button>
 
-            <div className="absolute bottom-2 right-2 text-xs px-2 py-1 rounded-md bg-tw-bg/20">
+            <div className="gallery__counter">
               {index + 1} / {images.length}
             </div>
           </>
-        ) : null}
+        )}
       </div>
 
-      {open ? (
-        <Modal onClose={() => setOpen(false)} background={false} lightbox={true}>
-          <div className="relative w-fit mx-auto" onClick={(e) => e.stopPropagation()}>
-            <img src={currentUrl} alt="Post image large" className="w-full max-h-[85vh] object-contain" />
+      {open && (
+        <Modal onClose={() => setOpen(false)} background={false} lightbox={true} title="Image Viewer">
+          <div className="gallery__lightbox" onClick={(e) => e.stopPropagation()}>
+            <img src={currentUrl} alt="Post image large" />
 
-            {images.length > 1 ? (
+            {images.length > 1 && (
               <>
-                <button type="button" onClick={prev} className="absolute left-2 top-1/2 -translate-y-1/2 p-3 rounded-md bg-tw-light-surface/30 hover:bg-tw-surface/60" aria-label="Previous image">
-                  <ChevronLeft />
+                <button type="button" onClick={prev} className="gallery__nav gallery__nav--prev" aria-label="Previous image">
+                  <ChevronLeft size={24} />
                 </button>
 
-                <button type="button" onClick={next} className="absolute right-2 top-1/2 -translate-y-1/2 p-3 rounded-md bg-tw-light-surface/30 hover:bg-tw-surface/60" aria-label="Next image">
-                  <ChevronRight />
+                <button type="button" onClick={next} className="gallery__nav gallery__nav--next" aria-label="Next image">
+                  <ChevronRight size={24} />
                 </button>
 
-                <div className="p-2 text-center text-xs opacity-80">
+                <div className="gallery__counter">
                   {index + 1} / {images.length}
                 </div>
               </>
-            ) : null}
+            )}
           </div>
         </Modal>
-      ) : null}
+      )}
     </>
   );
 }

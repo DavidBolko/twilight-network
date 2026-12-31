@@ -1,0 +1,20 @@
+{
+  "name": "twilight-network",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:watch": "node scripts/dev.mjs --watch",
+    "dev:server": "dotnet run --project server",
+    "dev:client": "npm --prefix client run dev",
+    "db:migrate": "dotnet ef migrations add --project server",
+    "db:update": "dotnet ef database update --project server",
+    "db:seed": "dotnet run --project server -- --seed",
+    "build": "dotnet build server/server.csproj && npm --prefix client run build",
+    "lint": "npm --prefix client run lint",
+    "test": "npm --prefix client run test",
+    "api:gen": "npm --prefix client run api:gen",
+    "audit": "dotnet list server/server.csproj package --vulnerable --include-transitive && npm --prefix client audit --omit=dev",
+    "setup": "dotnet tool restore && dotnet restore server/server.csproj && npm --prefix client install"
+  }
+}

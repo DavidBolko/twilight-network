@@ -1,140 +1,197 @@
-import { createFileRoute, ErrorComponent, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useRef } from "react";
+import { createFileRoute, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useMemo, useRef } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-
 import { userSearchSchema } from "../../../schemas";
-import { queryClient } from "../../../main";
 import { api } from "../../../api";
 import { useInfiniteScroll, useUser } from "../../../hooks";
-import type { CommunityType, PostType, User } from "../../../types";
+import type { CommunityType, FriendshipStatusResponse, PostType, User } from "../../../types";
 import Loader from "../../../components/Loader";
+import { PostSkeleton, ProfileSkeleton } from "../../../components/Skeleton";
 import { UserProfile } from "../../../components/UserProfile";
 import Post from "../../../components/Post";
 import CommunityCard from "../../../components/CommunityCard";
 
 const PAGE_SIZE = 10;
-const categories = ["Posts", "Communities", "Saved"] as const;
+
+const DEFAULT_FRIENDSHIP_STATUS: FriendshipStatusResponse = {
+  status: "none",
+  friendshipId: null,
+  channelId: null,
+};
 
 export const Route = createFileRoute("/_main/user/$id")({
   validateSearch: (search) => userSearchSchema.parse(search),
   loaderDeps: ({ search }) => ({ search }),
-  loader: async ({ params, deps: { search } }) => {
-    await queryClient.ensureQueryData({
-      queryKey: ["user", params.id],
-      queryFn: () => api.get(`users/${params.id}`),
-    });
+  loader: async ({ context: { queryClient }, params, deps: { search } }) => {
+    const encodedId = encodeURIComponent(params.id);
+    const currentUser = queryClient.getQueryData(["currentUser"]);
 
-    await queryClient.ensureQueryData({
-      queryKey: ["isFriend", params.id],
-      queryFn: () => api.get(`friendship/${params.id}`),
-    });
+    const tasks: Promise<unknown>[] = [
+      queryClient.ensureQueryData({
+        queryKey: ["user", params.id],
+        queryFn: () => api.get(`users/${encodedId}`),
+      }),
+    ];
+
+    if (currentUser) {
+      tasks.push(
+        queryClient
+          .ensureQueryData<FriendshipStatusResponse>({
+            queryKey: ["friendshipStatus", params.id],
+            queryFn: () => api.get<FriendshipStatusResponse>(`friendship/${encodedId}/status`),
+          })
+          .catch(() => DEFAULT_FRIENDSHIP_STATUS),
+      );
+    }
 
     if (search.tab === "Posts") {
-      await queryClient.ensureInfiniteQueryData({
-        queryKey: ["user-posts", params.id],
-        initialPageParam: 0,
-        queryFn: ({ pageParam }) => api.get(`posts?authorId=${params.id}&page=${pageParam}&size=${PAGE_SIZE}`),
-      });
+      tasks.push(
+        queryClient.ensureInfiniteQueryData({
+          queryKey: ["user-posts", params.id],
+          initialPageParam: 0,
+          queryFn: ({ pageParam }) =>
+            api.get<PostType[]>(`posts?authorId=${encodedId}&page=${pageParam}&size=${PAGE_SIZE}`),
+          getNextPageParam: (lastPage: PostType[], allPages) =>
+            lastPage?.length === PAGE_SIZE ? allPages.length : undefined,
+        }),
+      );
     } else if (search.tab === "Communities") {
-      await queryClient.ensureInfiniteQueryData({
-        queryKey: ["user-communities", params.id],
-        initialPageParam: 0,
-        queryFn: ({ pageParam }) => api.get(`communities?userId=${params.id}&page=${pageParam}&size=${PAGE_SIZE}`),
-      });
+      tasks.push(
+        queryClient.ensureInfiniteQueryData({
+          queryKey: ["user-communities", params.id],
+          initialPageParam: 0,
+          queryFn: ({ pageParam }) =>
+            api.get<CommunityType[]>(`communities?userId=${encodedId}&page=${pageParam}&size=${PAGE_SIZE}`),
+          getNextPageParam: (lastPage: CommunityType[], allPages) =>
+            lastPage?.length === PAGE_SIZE ? allPages.length : undefined,
+        }),
+      );
     }
+
+    await Promise.all(tasks);
   },
-  errorComponent: ErrorComponent,
+  pendingComponent: ProfileSkeleton,
   component: UserRoute,
 });
 
 function UserRoute() {
   const { id } = useParams({ from: "/_main/user/$id" });
-  const navigate = useNavigate({ from: "/_main/user/$id" });
+  const navigate = useNavigate({ from: "/user/$id" });
   const search = useSearch({ from: "/_main/user/$id" });
   const currentUser = useUser();
+  const isMe = currentUser?.id === id;
+  const encodedId = encodeURIComponent(id);
+
+  const visibleTabs = useMemo(
+    () => (isMe ? (["Posts", "Communities", "Saved"] as const) : (["Posts", "Communities"] as const)),
+    [isMe],
+  );
+  const activeTab = search.tab === "Saved" && !isMe ? "Posts" : search.tab;
 
   const { data: userData } = useQuery<User>({
     queryKey: ["user", id],
-    queryFn: () => api.get(`users/${id}`),
+    queryFn: () => api.get(`users/${encodedId}`),
   });
 
-  const { data: isFriend } = useQuery<boolean>({
-    queryKey: ["isFriend", id],
-    queryFn: () => api.get(`friendship/${id}`),
+  const { data: friendshipStatus } = useQuery<FriendshipStatusResponse>({
+    queryKey: ["friendshipStatus", id],
+    queryFn: () => api.get(`friendship/${encodedId}/status`),
+    enabled: !!currentUser && !isMe,
   });
 
   const postsQ = useInfiniteQuery<PostType[]>({
     queryKey: ["user-posts", id],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.get(`posts?authorId=${id}&page=${pageParam}&size=${PAGE_SIZE}`),
-    getNextPageParam: (lastPage, allPages) => (lastPage?.length === PAGE_SIZE ? allPages.length : undefined),
-    enabled: search.tab === "Posts",
+    queryFn: ({ pageParam }) =>
+      api.get(`posts?authorId=${encodedId}&page=${pageParam}&size=${PAGE_SIZE}`),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage?.length === PAGE_SIZE ? allPages.length : undefined,
+    enabled: activeTab === "Posts",
   });
 
   const commsQ = useInfiniteQuery<CommunityType[]>({
     queryKey: ["user-communities", id],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.get(`communities?userId=${id}&page=${pageParam}&size=${PAGE_SIZE}`),
-    getNextPageParam: (lastPage, allPages) => (lastPage?.length === PAGE_SIZE ? allPages.length : undefined),
-    enabled: search.tab === "Communities",
+    queryFn: ({ pageParam }) =>
+      api.get(`communities?userId=${encodedId}&page=${pageParam}&size=${PAGE_SIZE}`),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage?.length === PAGE_SIZE ? allPages.length : undefined,
+    enabled: activeTab === "Communities",
   });
 
   const savedQ = useInfiniteQuery<PostType[]>({
     queryKey: ["user-saved", id],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => api.get(`posts?saved=true&page=${pageParam}&size=${PAGE_SIZE}`),
-    getNextPageParam: (lastPage, allPages) => (lastPage?.length === PAGE_SIZE ? allPages.length : undefined),
-    enabled: search.tab === "Saved",
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage?.length === PAGE_SIZE ? allPages.length : undefined,
+    enabled: activeTab === "Saved" && isMe,
   });
 
-  const activeQuery = search.tab === "Posts" ? postsQ : search.tab === "Communities" ? commsQ : savedQ;
-  const scrollRef = useRef(null);
-  useInfiniteScroll(scrollRef, activeQuery?.fetchNextPage ?? (() => {}), activeQuery?.hasNextPage ?? false, activeQuery?.isFetchingNextPage ?? false);
+  const activeQuery =
+    activeTab === "Posts" ? postsQ : activeTab === "Communities" ? commsQ : savedQ;
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useInfiniteScroll(
+    scrollRef,
+    activeQuery.fetchNextPage,
+    activeQuery.hasNextPage ?? false,
+    activeQuery.isFetchingNextPage,
+  );
+
+  const posts = useMemo(() => postsQ.data?.pages.flat() ?? [], [postsQ.data]);
+  const communities = useMemo(() => commsQ.data?.pages.flat() ?? [], [commsQ.data]);
+  const savedPosts = useMemo(() => savedQ.data?.pages.flat() ?? [], [savedQ.data]);
 
   if (!userData) {
-    return (
-      <div className="pt-64">
-        <Loader />
-      </div>
-    );
+    return <ProfileSkeleton />;
   }
 
-  const posts = postsQ.data?.pages.flat() ?? [];
-  const communities = commsQ.data?.pages.flat() ?? [];
-
   return (
-    <div className="card min-h-screen border-y-0">
-      {userData &&
-        <UserProfile data={userData} isFriend={isFriend ?? false} />
-      }
-      <nav className="flex ">
-        {categories.map((cat) => (
-          <button key={cat} onClick={() => navigate({ search: (prev) => ({ ...prev, tab: cat }) })} className={`flex-1 py-3 text-sm font-semibold border-b-2 border-tw-border transition-all ${search.tab === cat ? "text-tw-primary border-b-2 border-tw-primary" : "text-tw-muted hover:text-tw-primary"}`}>
+    <div className="feed-column">
+      <div className="card card--flush">
+        <UserProfile
+          data={userData}
+          friendshipStatus={friendshipStatus ?? DEFAULT_FRIENDSHIP_STATUS}
+        />
+      </div>
+
+      <nav className="tabs">
+        {visibleTabs.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => navigate({ search: (prev) => ({ ...prev, tab: cat }) })}
+            className={`tab ${activeTab === cat ? "tab--active" : ""}`}
+          >
             {cat}
           </button>
         ))}
       </nav>
 
-      <section className="base">
-        {search.tab === "Posts" && (
+      <section className="stack stack--md">
+        {activeTab === "Posts" && (
           <>
-            {posts.map((post) => (
-              <div key={post.id} className="border-b border-tw-border hover:bg-white/5 transition-colors">
-                <Post {...post} />
-              </div>
-            ))}
-            {postsQ.isFetchingNextPage && (
-              <div className="py-8">
-                <Loader />
+            {posts.length > 0 ? (
+              <ul className="stack stack--md">
+                {posts.map((post) => (
+                  <li key={post.id}>
+                    <Post {...post} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="card">
+                <p className="p-4 muted italic text-sm">No posts yet.</p>
               </div>
             )}
-            {posts.length == 0 && <p className="p-8 text-center text-tw-muted italic text-sm">No posts yet.</p>}
+            {postsQ.isFetchingNextPage && <PostSkeleton />}
           </>
         )}
 
-        {search.tab === "Communities" && (
+        {activeTab === "Communities" && (
           <>
-            <div className="grid">
+            <div className="stack stack--md">
               {communities.map((com) => (
                 <CommunityCard key={com.id} community={com} currentUserId={currentUser?.id} />
               ))}
@@ -147,24 +204,29 @@ function UserRoute() {
           </>
         )}
 
-        {search.tab === "Saved" && (
+        {activeTab === "Saved" && isMe && (
           <>
-            {savedQ.data?.pages.flat().map((post) => (
-              <div key={post.id} className="border-b border-tw-border hover:bg-white/5 transition-colors">
-                <Post {...post} />
-              </div>
-            ))}
-            {savedQ.isFetchingNextPage && (
-              <div className="py-8">
-                <Loader />
-              </div>
+            {savedPosts.length > 0 ? (
+              <ul className="stack stack--md">
+                {savedPosts.map((post) => (
+                  <li key={post.id}>
+                    <Post {...post} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              !savedQ.isLoading && (
+                <div className="card">
+                  <p className="p-4 muted italic text-sm">No saved posts yet.</p>
+                </div>
+              )
             )}
-            {(savedQ.data?.pages.flat().length ?? 0) === 0 && !savedQ.isLoading && <p className="p-8 text-center text-tw-muted italic text-sm">No saved posts yet.</p>}
+            {savedQ.isFetchingNextPage && <PostSkeleton />}
           </>
         )}
+
+        <div ref={scrollRef} className="sentinel" />
       </section>
     </div>
   );
 }
-
-export default UserRoute;

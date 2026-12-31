@@ -1,16 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import type { User as User } from "../types";
+import { getDisplayName, type User } from "../types";
 import { getFromCdn } from "../utils";
-export default function UserCard({ userName, avatar, id }: User) {
+
+export default function UserCard({ firstName, lastName, avatar, id }: User) {
+  const displayName = getDisplayName({ firstName, lastName });
   return (
-    <Link
-      to="/user/$id"
-      params={{ id }}
-      search={{ tab: "Posts" }}
-      className="flex items-center gap-3 p-4 card-interactive"
-    >
-      <img className="avatar size-10" src={avatar ? getFromCdn(avatar) : "/anonymous.png"} alt="" />
-      <p className="font-medium truncate">{userName}</p>
+    <Link to="/user/$id" params={{ id }} search={{ tab: "Posts" }} className="card card--interactive cluster cluster--md p-4">
+      <img
+        className="avatar avatar--md"
+        src={getFromCdn(avatar)}
+        alt={displayName}
+        loading="lazy"
+        width={40}
+        height={40}
+      />
+      <p className="font-semibold truncate">{displayName}</p>
     </Link>
   );
 }
