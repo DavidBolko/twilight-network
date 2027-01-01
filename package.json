@@ -12,7 +12,10 @@
     "db:seed": "dotnet run --project server -- --seed",
     "build": "dotnet build server/server.csproj && npm --prefix client run build",
     "lint": "npm --prefix client run lint",
-    "test": "npm --prefix client run test",
+    "test": "dotnet test server.Tests/server.Tests.csproj --no-restore && npm --prefix client run test",
+    "test:server": "dotnet test server.Tests/server.Tests.csproj",
+    "test:client": "npm --prefix client run test",
+    "test:e2e": "npm --prefix client run test:e2e",
     "api:gen": "npm --prefix client run api:gen",
     "audit": "dotnet list server/server.csproj package --vulnerable --include-transitive && npm --prefix client audit --omit=dev",
     "setup": "dotnet tool restore && dotnet restore server/server.csproj && npm --prefix client install"

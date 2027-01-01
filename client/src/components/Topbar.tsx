@@ -33,7 +33,7 @@ export default function Topbar() {
               title="Admin"
               className="btn--icon btn--icon-primary"
             >
-              <Shield size={18} strokeWidth={1.85} />
+              <Shield size={18} strokeWidth={1.85} aria-hidden="true" />
             </Link>
           )}
 
@@ -44,7 +44,7 @@ export default function Topbar() {
               title="Settings"
               className="btn--icon btn--icon-primary"
             >
-              <Settings size={18} strokeWidth={1.85} />
+              <Settings size={18} strokeWidth={1.85} aria-hidden="true" />
             </Link>
           )}
 
@@ -55,7 +55,11 @@ export default function Topbar() {
             title={dark ? "Dawn mode" : "Twilight mode"}
             className="btn--icon btn--icon-primary"
           >
-            {dark ? <Sun size={18} strokeWidth={1.85} /> : <Moon size={18} strokeWidth={1.85} />}
+            {dark ? (
+              <Sun size={18} strokeWidth={1.85} aria-hidden="true" />
+            ) : (
+              <Moon size={18} strokeWidth={1.85} aria-hidden="true" />
+            )}
           </button>
 
           {user ? (
@@ -82,12 +86,12 @@ export default function Topbar() {
                 title="Logout"
                 className="btn--icon btn--icon-danger"
               >
-                <LogOut size={18} strokeWidth={1.85} />
+                <LogOut size={18} strokeWidth={1.85} aria-hidden="true" />
               </Link>
             </>
           ) : (
             <Link to="/auth/login" search={{ redirect: "/" }} className="btn btn--primary">
-              <LogIn size={15} strokeWidth={1.85} /> Sign In
+              <LogIn size={15} strokeWidth={1.85} aria-hidden="true" /> Sign In
             </Link>
           )}
         </div>

@@ -4,6 +4,7 @@
     display: flex;
     justify-content: center;
     min-height: 100vh;
+    min-height: 100dvh;
     padding-top: var(--topbar-height);
 
     @media (min-width: 80rem) {
@@ -18,6 +19,7 @@
     width: 100%;
     max-width: var(--feed-max-width);
     min-height: calc(100vh - var(--topbar-height));
+    min-height: calc(100dvh - var(--topbar-height));
     padding-top: 0;
     padding-bottom: calc(var(--bar-height) + var(--space-4));
 
@@ -81,6 +83,10 @@
 
   .cluster--xs {
     gap: var(--space-1);
+  }
+
+  .cluster--sm {
+    gap: var(--space-2);
   }
 
   .cluster--md {

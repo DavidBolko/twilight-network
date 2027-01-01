@@ -24,9 +24,9 @@ export default function Dock() {
         search={{ posts: "hot", time: "all" }}
         className="dock-link"
         activeProps={{ className: "dock-link dock-link--active" }}
-        activeOptions={{ exact: true }}
+        activeOptions={{ exact: true, includeSearch: false }}
       >
-        <HomeIcon size={19} strokeWidth={1.85} />
+        <HomeIcon size={19} strokeWidth={1.85} aria-hidden="true" />
         Home
       </Link>
       <Link
@@ -35,7 +35,7 @@ export default function Dock() {
         className="dock-link"
         activeProps={{ className: "dock-link dock-link--active" }}
       >
-        <CompassIcon size={19} strokeWidth={1.85} />
+        <CompassIcon size={19} strokeWidth={1.85} aria-hidden="true" />
         Explore
       </Link>
       {user && (
@@ -47,7 +47,7 @@ export default function Dock() {
           aria-expanded={chatOpen}
         >
           <span className="dock-link__icon">
-            <MessageCircleIcon size={19} strokeWidth={1.85} />
+            <MessageCircleIcon size={19} strokeWidth={1.85} aria-hidden="true" />
             {totalUnread > 0 && (
               <span className="chat-badge" aria-hidden="true">
                 {totalUnread > 99 ? "99+" : totalUnread}
@@ -65,12 +65,12 @@ export default function Dock() {
           className="dock-link"
           activeProps={{ className: "dock-link dock-link--active" }}
         >
-          <BookmarkIcon size={19} strokeWidth={1.85} />
+          <BookmarkIcon size={19} strokeWidth={1.85} aria-hidden="true" />
           Saved
         </Link>
       ) : (
         <Link to="/auth/login" search={{ redirect: "/" }} className="dock-link">
-          <LogInIcon size={19} strokeWidth={1.85} />
+          <LogInIcon size={19} strokeWidth={1.85} aria-hidden="true" />
           Log In
         </Link>
       )}
@@ -82,7 +82,7 @@ export default function Dock() {
           className="dock-link"
           activeProps={{ className: "dock-link dock-link--active" }}
         >
-          <UserIcon size={19} strokeWidth={1.85} />
+          <UserIcon size={19} strokeWidth={1.85} aria-hidden="true" />
           Profile
         </Link>
       )}

@@ -33,7 +33,7 @@ export default function Sidebar() {
             activeProps={{ className: "nav-link nav-link--glow" }}
             activeOptions={{ exact: true, includeSearch: false }}
           >
-            <Home size={18} strokeWidth={1.85} /> Home
+            <Home size={18} strokeWidth={1.85} aria-hidden="true" /> Home
           </Link>
         </li>
         <li>
@@ -43,7 +43,7 @@ export default function Sidebar() {
             className="nav-link"
             activeProps={{ className: "nav-link nav-link--glow" }}
           >
-            <Compass size={18} strokeWidth={1.85} /> Explore
+            <Compass size={18} strokeWidth={1.85} aria-hidden="true" /> Explore
           </Link>
         </li>
         {user && (
@@ -56,7 +56,7 @@ export default function Sidebar() {
               activeProps={{ className: "nav-link nav-link--glow" }}
               activeOptions={{ exact: true, includeSearch: true }}
             >
-              <BookmarkIcon size={18} strokeWidth={1.85} /> Saved
+              <BookmarkIcon size={18} strokeWidth={1.85} aria-hidden="true" /> Saved
             </Link>
           </li>
         )}
@@ -79,7 +79,7 @@ export default function Sidebar() {
               className="nav-link"
               activeProps={{ className: "nav-link nav-link--glow" }}
             >
-              <Settings size={18} strokeWidth={1.85} /> Settings
+              <Settings size={18} strokeWidth={1.85} aria-hidden="true" /> Settings
             </Link>
           </li>
           {user.isElderOwl && (
@@ -89,7 +89,7 @@ export default function Sidebar() {
                 className="nav-link"
                 activeProps={{ className: "nav-link nav-link--glow" }}
               >
-                <Shield size={18} strokeWidth={1.85} /> Admin
+                <Shield size={18} strokeWidth={1.85} aria-hidden="true" /> Admin
               </Link>
             </li>
           )}

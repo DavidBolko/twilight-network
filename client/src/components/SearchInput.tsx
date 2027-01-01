@@ -18,6 +18,7 @@ export function SearchInput({ value, onChange, placeholder = "Search...", onFocu
         onFocus={onFocus}
         onBlur={onBlur}
         placeholder={placeholder}
+        aria-label={placeholder}
         type="text"
       />
       {value && (
@@ -27,7 +28,7 @@ export function SearchInput({ value, onChange, placeholder = "Search...", onFocu
           onClick={() => onChange("")}
           className="btn--icon btn--icon-sm search-clear"
         >
-          <XIcon size={14} />
+          <XIcon size={14} aria-hidden="true" />
         </button>
       )}
     </div>

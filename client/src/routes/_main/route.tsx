@@ -12,13 +12,17 @@ export const Route = createFileRoute("/_main")({
 function MainLayout() {
   return (
     <>
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
       <Topbar />
 
       <div className="app-shell">
         <Sidebar />
         <Dock />
 
-        <main className="app-main">
+        <main id="main-content" className="app-main" tabIndex={-1}>
           <Outlet />
         </main>
 

@@ -156,11 +156,13 @@ function UserRoute() {
         />
       </div>
 
-      <nav className="tabs">
+      <nav className="tabs" role="tablist" aria-label="Profile sections">
         {visibleTabs.map((cat) => (
           <button
             key={cat}
             type="button"
+            role="tab"
+            aria-selected={activeTab === cat}
             onClick={() => navigate({ search: (prev) => ({ ...prev, tab: cat }) })}
             className={`tab ${activeTab === cat ? "tab--active" : ""}`}
           >

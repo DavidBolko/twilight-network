@@ -55,7 +55,7 @@ export default function Post(props: Props) {
   const avatarSrc = getFromCdn(props.author.avatar);
 
   const goToPost = () => {
-    if (isPostPage) return;
+    if (isPostPage || editOpen) return;
     navigate({ to: "/post/$id", params: { id: String(props.id) } });
   };
 
@@ -132,6 +132,7 @@ export default function Post(props: Props) {
       className={`card post ${!isPostPage ? "card--interactive" : ""}`}
       onClick={goToPost}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (!isPostPage && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
           goToPost();
@@ -200,7 +201,7 @@ export default function Post(props: Props) {
             className="action-pill"
             aria-label={`${props.commentsCount} comments`}
           >
-            <MessageSquare size={15} strokeWidth={1.85} />
+            <MessageSquare size={15} strokeWidth={1.85} aria-hidden="true" />
             <span>{props.commentsCount}</span>
           </Link>
         </div>
@@ -213,7 +214,7 @@ export default function Post(props: Props) {
             title="Copy link"
             onClick={() => void copyLink()}
           >
-            <Link2 size={15} strokeWidth={1.85} />
+            <Link2 size={15} strokeWidth={1.85} aria-hidden="true" />
           </button>
           {isAuthor && (
             <button
@@ -223,7 +224,7 @@ export default function Post(props: Props) {
               title="Edit post"
               onClick={openEdit}
             >
-              <Pencil size={14} strokeWidth={1.85} />
+              <Pencil size={14} strokeWidth={1.85} aria-hidden="true" />
             </button>
           )}
           <SaveButton postId={props.id} saved={props.isSaved} />
@@ -267,7 +268,11 @@ export default function Post(props: Props) {
               />
             </div>
 
-            {editError && <p className="form-alert">{editError}</p>}
+            {editError && (
+              <p className="form-alert" role="alert">
+                {editError}
+              </p>
+            )}
 
             <div className="cluster cluster--end">
               <button

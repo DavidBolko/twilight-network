@@ -5,9 +5,9 @@ import { searchSchema } from "../schemas";
 type Search = z.infer<typeof searchSchema>;
 
 const icons = {
-  new: <Clock size={18} />,
-  hot: <Flame size={18} />,
-  top: <Sparkles size={18} />,
+  new: <Clock size={18} aria-hidden="true" />,
+  hot: <Flame size={18} aria-hidden="true" />,
+  top: <Sparkles size={18} aria-hidden="true" />,
 };
 
 type Props = {
@@ -25,6 +25,8 @@ export function PostFilterTabs({ activeSort, activeTime, onChange }: Props) {
             key={sort}
             type="button"
             onClick={() => onChange(sort, activeTime)}
+            aria-label={`Sort by ${sort}`}
+            aria-pressed={activeSort === sort}
             className={`filter-btn ${activeSort === sort ? "filter-btn--active" : ""}`}
           >
             {icons[sort]}

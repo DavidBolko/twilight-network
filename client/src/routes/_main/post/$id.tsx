@@ -149,7 +149,7 @@ function PostPage() {
       <header className="page-header">
         <div className="cluster">
           <Link to="/" search={{ posts: "hot", time: "all" }} className="btn--icon btn--icon-primary" aria-label="Back to feed">
-            <ArrowLeft size={18} />
+            <ArrowLeft size={18} aria-hidden="true" />
           </Link>
           <h1 className="page-header__title">Post</h1>
         </div>
@@ -179,6 +179,7 @@ function PostPage() {
         >
           <textarea
             disabled={!user || isSending}
+            aria-label="Write a comment"
             value={comment}
             onChange={(e) => {
               setComment(e.target.value);
@@ -187,7 +188,11 @@ function PostPage() {
             placeholder={user ? "Write a comment..." : "Login to write a comment"}
           />
 
-          {errorMessage && <p className="form-error">{errorMessage}</p>}
+          {errorMessage && (
+            <p className="form-error" role="alert">
+              {errorMessage}
+            </p>
+          )}
 
           <div className="split">
             <span className={`text-xs ${comment.length > 1000 ? "danger" : "muted"}`}>
@@ -199,7 +204,11 @@ function PostPage() {
               disabled={!canSend}
               className="btn--icon btn--icon-primary"
             >
-              {isSending ? <Loader2 size={18} className="spin" /> : <Send size={18} />}
+              {isSending ? (
+                <Loader2 size={18} className="spin" aria-hidden="true" />
+              ) : (
+                <Send size={18} aria-hidden="true" />
+              )}
             </button>
           </div>
         </form>

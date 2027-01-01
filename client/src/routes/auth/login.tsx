@@ -73,17 +73,22 @@ function Login() {
               Email
             </label>
             <div className="input-wrap">
-              <Mail className="input-icon" />
+              <Mail className="input-icon" aria-hidden="true" />
               <input
                 id="email"
                 type="email"
                 autoComplete="email"
                 placeholder="you@example.com"
+                aria-invalid={!!errors.email}
                 className={errors.email ? "input-error" : ""}
                 {...register("email")}
               />
             </div>
-            {errors.email && <p className="form-error">{errors.email.message}</p>}
+            {errors.email && (
+              <p className="form-error" role="alert">
+                {errors.email.message}
+              </p>
+            )}
           </div>
 
           <div className="form-field">
@@ -91,20 +96,29 @@ function Login() {
               Password
             </label>
             <div className="input-wrap">
-              <Lock className="input-icon" />
+              <Lock className="input-icon" aria-hidden="true" />
               <input
                 id="password"
                 type="password"
                 autoComplete="current-password"
                 placeholder="••••••••"
+                aria-invalid={!!errors.password}
                 className={errors.password ? "input-error" : ""}
                 {...register("password")}
               />
             </div>
-            {errors.password && <p className="form-error">{errors.password.message}</p>}
+            {errors.password && (
+              <p className="form-error" role="alert">
+                {errors.password.message}
+              </p>
+            )}
           </div>
 
-          {serverError && <p className="form-alert">{serverError}</p>}
+          {serverError && (
+            <p className="form-alert" role="alert">
+              {serverError}
+            </p>
+          )}
 
           <button type="submit" disabled={isSubmitting} className="btn btn--primary w-full mt-2">
             {isSubmitting ? "Signing in..." : "Sign In"}

@@ -19,7 +19,7 @@ export default function DiscoverRail() {
       <section className="rail-card">
         <div className="rail-card__header">
           <span className="cluster cluster--xs">
-            <Compass size={14} className="muted" />
+            <Compass size={14} className="muted" aria-hidden="true" />
             <h2 className="micro-label">Discover</h2>
           </span>
           <Link to="/explore" search={{ tab: "Communities" }} className="link-inline text-xs">

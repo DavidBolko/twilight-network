@@ -61,7 +61,7 @@ export default function FriendRequestNotif({
   };
 
   return (
-    <div className="card card--interactive cluster cluster--md p-4">
+    <div className="card cluster cluster--md p-4">
       <img
         src={getFromCdn(actor.avatar)}
         className="avatar avatar--md"

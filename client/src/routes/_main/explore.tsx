@@ -16,9 +16,9 @@ import UserCard from "../../components/UserCard";
 const PAGE_SIZE = 10;
 
 const tabs = [
-  { icon: <Grid2X2 size={18} />, name: "Posts" as const },
-  { icon: <Users size={18} />, name: "Communities" as const },
-  { icon: <User size={18} />, name: "Users" as const },
+  { icon: <Grid2X2 size={18} aria-hidden="true" />, name: "Posts" as const },
+  { icon: <Users size={18} aria-hidden="true" />, name: "Communities" as const },
+  { icon: <User size={18} aria-hidden="true" />, name: "Users" as const },
 ];
 
 export const Route = createFileRoute("/_main/explore")({
@@ -113,11 +113,13 @@ function ExploreContent({
         <SearchInput onChange={setQueryString} value={queryString} />
       </div>
 
-      <div className="tabs">
+      <div className="tabs" role="tablist" aria-label="Explore categories">
         {tabs.map((tab) => (
           <button
             key={tab.name}
             type="button"
+            role="tab"
+            aria-selected={tab.name === activeTabName}
             onClick={() => navigate({ search: { tab: tab.name, q: queryString.trim() || undefined } })}
             className={`tab ${tab.name === activeTabName ? "tab--active" : ""}`}
           >

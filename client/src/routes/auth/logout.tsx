@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useToast } from "../../hooks";
@@ -13,8 +13,12 @@ function Logout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
+  const didRunRef = useRef(false);
 
   useEffect(() => {
+    if (didRunRef.current) return;
+    didRunRef.current = true;
+
     const logout = async () => {
       try {
         await api.post("auth/logout");

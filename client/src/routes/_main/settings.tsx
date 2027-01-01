@@ -287,7 +287,11 @@ function SettingsForm({ user }: { user: CurrentUser }) {
             <span className="text-xs muted">{about.length}/500</span>
           </div>
 
-          {profileError && <p className="form-alert">{profileError}</p>}
+          {profileError && (
+            <p className="form-alert" role="alert">
+              {profileError}
+            </p>
+          )}
 
           <div className="cluster cluster--end">
             <Link
@@ -356,7 +360,11 @@ function SettingsForm({ user }: { user: CurrentUser }) {
             </div>
           </div>
 
-          {passwordError && <p className="form-alert">{passwordError}</p>}
+          {passwordError && (
+            <p className="form-alert" role="alert">
+              {passwordError}
+            </p>
+          )}
 
           <div className="cluster cluster--end">
             <button type="submit" disabled={savingPassword} className="btn btn--primary">
@@ -413,7 +421,11 @@ function SettingsForm({ user }: { user: CurrentUser }) {
                 onChange={(e) => setDeletePassword(e.target.value)}
               />
             </div>
-            {deleteError && <p className="form-alert">{deleteError}</p>}
+            {deleteError && (
+              <p className="form-alert" role="alert">
+                {deleteError}
+              </p>
+            )}
             <div className="cluster cluster--end">
               <button
                 type="button"

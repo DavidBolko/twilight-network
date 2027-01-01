@@ -105,7 +105,7 @@ export default function CreateCommunity({ setIsOpen }: Props) {
   return (
     <form onSubmit={createCom} noValidate className="stack stack--lg">
       <div className="cluster cluster--lg">
-        <label className={`upload-avatar ${getOutline(["image", "file"])}`}>
+        <label className={`upload-avatar ${getOutline(["image", "file"])}`} aria-label="Upload community icon">
           {preview ? (
             <img src={preview} alt="Community preview" />
           ) : (
@@ -121,6 +121,7 @@ export default function CreateCommunity({ setIsOpen }: Props) {
         <input
           type="text"
           placeholder="Community title"
+          aria-label="Community title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           className={`flex-1 ${getOutline(["name", "title"])}`}
@@ -129,6 +130,7 @@ export default function CreateCommunity({ setIsOpen }: Props) {
 
       <select
         className={getOutline(["category"])}
+        aria-label="Community category"
         value={categoryId}
         onChange={(e) => setCategoryId(e.target.value)}
       >
@@ -142,13 +144,18 @@ export default function CreateCommunity({ setIsOpen }: Props) {
 
       <textarea
         placeholder="Describe your community..."
+        aria-label="Community description"
         value={desc}
         onChange={(e) => setDesc(e.target.value)}
         className={getOutline(["description"])}
         rows={4}
       />
 
-      {error && <p className="form-alert">{error}</p>}
+      {error && (
+        <p className="form-alert" role="alert">
+          {error}
+        </p>
+      )}
 
       <button type="submit" className="btn btn--primary w-full" disabled={isUploading}>
         {isUploading ? <Loader2Icon size={18} className="spin" /> : "Create Community"}

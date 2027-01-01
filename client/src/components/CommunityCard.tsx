@@ -79,7 +79,7 @@ export default function CommunityCard({ community, currentUserId }: CommunityCar
   };
 
   return (
-    <div className="card card--interactive split p-4">
+    <div className="card split p-4">
       <Link
         className="cluster cluster--lg flex-1 min-w-0"
         to="/communities/$id"

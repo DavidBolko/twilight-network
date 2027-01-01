@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ImageIcon, Loader2, LogIn, SendIcon, XIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -40,6 +40,7 @@ export default function CreatePost({ communityId, onPosted }: Props) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   const {
     register,
@@ -97,17 +98,16 @@ export default function CreatePost({ communityId, onPosted }: Props) {
         f.size <= MAX_IMAGE_SIZE_BYTES,
     );
 
-    if ((e.target.files?.length ?? 0) !== picked.length) {
-      setError("images", {
-        message: "Only JPEG, PNG, WebP, and GIF images up to 8 MB are allowed.",
-      });
-    }
-
+    const hasInvalid = (e.target.files?.length ?? 0) !== picked.length;
+    setFileError(
+      hasInvalid ? "Only JPEG, PNG, WebP, and GIF images up to 8 MB are allowed." : null,
+    );
     setValue("images", [...files, ...picked].slice(0, IMAGES_MAX), { shouldValidate: true });
     e.target.value = "";
   };
 
   const removeFile = (idx: number) => {
+    setFileError(null);
     setValue(
       "images",
       files.filter((_, i) => i !== idx),
@@ -128,7 +128,7 @@ export default function CreatePost({ communityId, onPosted }: Props) {
       <div className="composer-guest">
         <span className="text-sm muted">Sign in to share a thought or image.</span>
         <Link to="/auth/login" search={{ redirect: window.location.pathname }} className="btn btn--primary">
-          <LogIn size={15} /> Sign In
+          <LogIn size={15} aria-hidden="true" /> Sign In
         </Link>
       </div>
     );
@@ -146,8 +146,19 @@ export default function CreatePost({ communityId, onPosted }: Props) {
 
       <div className="stack stack--md flex-1">
         <div className="stack stack--xs">
-          <input {...register("title")} type="text" placeholder="Title (optional)" className="composer__title" />
-          <textarea {...register("text")} placeholder="What's on your mind tonight?" className="composer__text" />
+          <input
+            {...register("title")}
+            type="text"
+            placeholder="Title (optional)"
+            aria-label="Post title (optional)"
+            className="composer__title"
+          />
+          <textarea
+            {...register("text")}
+            placeholder="What's on your mind tonight?"
+            aria-label="Post content"
+            className="composer__text"
+          />
           {previews.length > 0 && (
             <div className="composer__previews">
               {previews.map((url, idx) => (
@@ -160,7 +171,7 @@ export default function CreatePost({ communityId, onPosted }: Props) {
                     onClick={() => removeFile(idx)}
                     disabled={isPosting}
                   >
-                    <XIcon size={14} />
+                    <XIcon size={14} aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -168,9 +179,9 @@ export default function CreatePost({ communityId, onPosted }: Props) {
           )}
         </div>
 
-        {(errors.title || errors.text || errors.images || errors.root) && (
-          <div className="form-alert">
-            {errors.title?.message || errors.text?.message || errors.images?.message || errors.root?.message}
+        {(errors.title || errors.text || errors.images || fileError || errors.root) && (
+          <div className="form-alert" role="alert">
+            {errors.title?.message || errors.text?.message || errors.images?.message || fileError || errors.root?.message}
           </div>
         )}
 
@@ -192,7 +203,7 @@ export default function CreatePost({ communityId, onPosted }: Props) {
               disabled={isPosting}
               title="Add images"
             >
-              <ImageIcon size={18} />
+              <ImageIcon size={18} aria-hidden="true" />
             </button>
             <span className="micro-label">
               {files.length}/{IMAGES_MAX}
@@ -200,7 +211,11 @@ export default function CreatePost({ communityId, onPosted }: Props) {
           </div>
 
           <button type="submit" aria-label="Publish post" disabled={!isValid || isPosting} className="btn btn--primary">
-            {isPosting ? <Loader2 size={16} className="spin" /> : <SendIcon size={16} />}
+            {isPosting ? (
+              <Loader2 size={16} className="spin" aria-hidden="true" />
+            ) : (
+              <SendIcon size={16} aria-hidden="true" />
+            )}
             <span>Post</span>
           </button>
         </div>

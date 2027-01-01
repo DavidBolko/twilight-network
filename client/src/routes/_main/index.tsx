@@ -88,6 +88,8 @@ function FeedPage() {
 
   return (
     <div className="feed-column">
+      <h1 className="sr-only">Home Feed</h1>
+
       <div className="composer-card">
         <CreatePost />
       </div>

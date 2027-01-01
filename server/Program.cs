@@ -69,46 +69,7 @@ builder.Services
             return Task.CompletedTask;
         };
 
-        options.Events.OnValidatePrincipal = async ctx =>
-        {
-            var jti = ctx.Principal?.FindFirstValue("jti");
-            var revocations = ctx.HttpContext.RequestServices.GetRequiredService<SessionRevocationService>();
-            if (revocations.IsRevoked(jti))
-            {
-                ctx.RejectPrincipal();
-                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                return;
-            }
-
-            if (ctx.Properties.IssuedUtc.HasValue &&
-                DateTimeOffset.UtcNow - ctx.Properties.IssuedUtc.Value > TimeSpan.FromDays(30))
-            {
-                ctx.RejectPrincipal();
-                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                return;
-            }
-
-            var sub = ctx.Principal?.FindFirstValue("sub");
-            if (string.IsNullOrEmpty(sub))
-            {
-                ctx.RejectPrincipal();
-                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                return;
-            }
-
-            var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-            var dbUser = await db.Users
-                .AsNoTracking()
-                .Where(u => u.Id == sub)
-                .Select(u => new { u.IsElderOwl })
-                .FirstOrDefaultAsync();
-
-            if (dbUser == null || (ctx.Principal!.IsInRole("ElderOwl") != dbUser.IsElderOwl))
-            {
-                ctx.RejectPrincipal();
-                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            }
-        };
+        options.Events.OnValidatePrincipal = SessionCookieEvents.ValidatePrincipalAsync;
     });
 
 builder.Services.AddAuthorization();
@@ -201,32 +162,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 // Lightweight CSRF mitigation for state-changing requests alongside SameSite=Lax cookies
-app.Use(async (context, next) =>
-{
-    var method = context.Request.Method;
-    var isStateChanging =
-        HttpMethods.IsPost(method) ||
-        HttpMethods.IsPut(method) ||
-        HttpMethods.IsPatch(method) ||
-        HttpMethods.IsDelete(method);
-
-    var isHubPath = context.Request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase);
-
-    if (isStateChanging && !isHubPath &&
-        (context.Request.Cookies.ContainsKey(SessionCookieName) ||
-         context.Request.Path.StartsWithSegments("/auth", StringComparison.OrdinalIgnoreCase)))
-    {
-        var requestedWith = context.Request.Headers["X-Requested-With"].ToString();
-        if (!string.Equals(requestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase))
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsJsonAsync(new { message = "Missing required request header." });
-            return;
-        }
-    }
-
-    await next();
-});
+app.Use((context, next) => CsrfMiddleware.InvokeAsync(context, next, SessionCookieName));
 
 app.UseAuthentication();
 app.UseAuthorization();

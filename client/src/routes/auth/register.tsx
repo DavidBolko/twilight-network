@@ -66,17 +66,22 @@ function Register() {
                 First Name
               </label>
               <div className="input-wrap">
-                <User className="input-icon" />
+                <User className="input-icon" aria-hidden="true" />
                 <input
                   id="firstName"
                   type="text"
                   autoComplete="given-name"
                   placeholder="First name"
+                  aria-invalid={!!errors.firstName}
                   className={errors.firstName ? "input-error" : ""}
                   {...register("firstName")}
                 />
               </div>
-              {errors.firstName && <p className="form-error">{errors.firstName.message}</p>}
+              {errors.firstName && (
+                <p className="form-error" role="alert">
+                  {errors.firstName.message}
+                </p>
+              )}
             </div>
 
             <div className="form-field">
@@ -84,17 +89,22 @@ function Register() {
                 Last Name
               </label>
               <div className="input-wrap">
-                <User className="input-icon" />
+                <User className="input-icon" aria-hidden="true" />
                 <input
                   id="lastName"
                   type="text"
                   autoComplete="family-name"
                   placeholder="Last name"
+                  aria-invalid={!!errors.lastName}
                   className={errors.lastName ? "input-error" : ""}
                   {...register("lastName")}
                 />
               </div>
-              {errors.lastName && <p className="form-error">{errors.lastName.message}</p>}
+              {errors.lastName && (
+                <p className="form-error" role="alert">
+                  {errors.lastName.message}
+                </p>
+              )}
             </div>
           </div>
 
@@ -103,17 +113,22 @@ function Register() {
               Email
             </label>
             <div className="input-wrap">
-              <Mail className="input-icon" />
+              <Mail className="input-icon" aria-hidden="true" />
               <input
                 id="email"
                 type="email"
                 autoComplete="email"
                 placeholder="you@example.com"
+                aria-invalid={!!errors.email}
                 className={errors.email ? "input-error" : ""}
                 {...register("email")}
               />
             </div>
-            {errors.email && <p className="form-error">{errors.email.message}</p>}
+            {errors.email && (
+              <p className="form-error" role="alert">
+                {errors.email.message}
+              </p>
+            )}
           </div>
 
           <div className="form-field">
@@ -121,17 +136,22 @@ function Register() {
               Password
             </label>
             <div className="input-wrap">
-              <Lock className="input-icon" />
+              <Lock className="input-icon" aria-hidden="true" />
               <input
                 id="password"
                 type="password"
                 autoComplete="new-password"
                 placeholder="At least 8 characters"
+                aria-invalid={!!errors.password}
                 className={errors.password ? "input-error" : ""}
                 {...register("password")}
               />
             </div>
-            {errors.password && <p className="form-error">{errors.password.message}</p>}
+            {errors.password && (
+              <p className="form-error" role="alert">
+                {errors.password.message}
+              </p>
+            )}
           </div>
 
           <div className="form-field">
@@ -139,20 +159,29 @@ function Register() {
               Confirm Password
             </label>
             <div className="input-wrap">
-              <Lock className="input-icon" />
+              <Lock className="input-icon" aria-hidden="true" />
               <input
                 id="confirmPassword"
                 type="password"
                 autoComplete="new-password"
                 placeholder="Repeat password"
+                aria-invalid={!!errors.confirmPassword}
                 className={errors.confirmPassword ? "input-error" : ""}
                 {...register("confirmPassword")}
               />
             </div>
-            {errors.confirmPassword && <p className="form-error">{errors.confirmPassword.message}</p>}
+            {errors.confirmPassword && (
+              <p className="form-error" role="alert">
+                {errors.confirmPassword.message}
+              </p>
+            )}
           </div>
 
-          {serverError && <p className="form-alert">{serverError}</p>}
+          {serverError && (
+            <p className="form-alert" role="alert">
+              {serverError}
+            </p>
+          )}
 
           <button type="submit" disabled={isSubmitting} className="btn btn--primary w-full mt-2">
             {isSubmitting ? "Creating account..." : "Create Account"}

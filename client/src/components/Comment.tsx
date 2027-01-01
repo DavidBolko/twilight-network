@@ -107,12 +107,17 @@ export default function Comment({ c, postId, me, refetch }: Props) {
       {!editing ? (
         <>
           <p className="comment__body">{c.content}</p>
-          {err && <p className="form-error comment__body">{err}</p>}
+          {err && (
+            <p className="form-error comment__body" role="alert">
+              {err}
+            </p>
+          )}
         </>
       ) : (
         <div className="comment__editor">
           <textarea
             value={content}
+            aria-label="Edit comment"
             onChange={(e) => {
               setContent(e.target.value);
               if (err) setErr(null);
@@ -121,7 +126,11 @@ export default function Comment({ c, postId, me, refetch }: Props) {
             disabled={saving || deleting}
             placeholder="Edit your comment..."
           />
-          {err && <p className="form-error">{err}</p>}
+          {err && (
+            <p className="form-error" role="alert">
+              {err}
+            </p>
+          )}
           <div className="cluster cluster--end">
             <button type="button" className="btn" onClick={cancel} disabled={saving || deleting}>
               Cancel
